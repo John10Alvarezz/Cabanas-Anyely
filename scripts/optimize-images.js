@@ -2,25 +2,25 @@ import fs from 'fs'
 import path from 'path'
 import sharp from 'sharp'
 
-const dirs = [
-  'public/cabanas',
-  'public/tinajas',
-  'public/paisajes'
-]
+const folders = ['cabanas', 'tinajas', 'paisajes']
 
-async function optimizeFolder(folder) {
-  const dirPath = path.resolve(folder)
-  if (!fs.existsSync(dirPath)) return
+async function optimizeFolder(folderName) {
+  const rawDir = path.resolve('assets-raw', folderName)
+  const publicDir = path.resolve('public', folderName)
+  const sourceDir = fs.existsSync(rawDir) ? rawDir : publicDir
 
-  const files = fs.readdirSync(dirPath)
+  if (!fs.existsSync(sourceDir)) return
+  fs.mkdirSync(publicDir, { recursive: true })
+
+  const files = fs.readdirSync(sourceDir)
   for (const file of files) {
-    if (file.endsWith('.jpg') || file.endsWith('.jpeg') || file.endsWith('.png')) {
-      const inputPath = path.join(dirPath, file)
+    if (/\.(jpg|jpeg|png)$/i.test(file)) {
+      const inputPath = path.join(sourceDir, file)
       const parsed = path.parse(file)
-      const outputPath = path.join(dirPath, `${parsed.name}.webp`)
+      const outputPath = path.join(publicDir, `${parsed.name}.webp`)
 
       const originalStats = fs.statSync(inputPath)
-      
+
       await sharp(inputPath)
         .resize({ width: 1600, withoutEnlargement: true })
         .webp({ quality: 80 })
@@ -34,9 +34,9 @@ async function optimizeFolder(folder) {
 }
 
 async function run() {
-  console.log('Starting image optimization to WebP...')
-  for (const dir of dirs) {
-    await optimizeFolder(dir)
+  console.log('Starting image optimization to WebP (assets-raw -> public)...')
+  for (const folder of folders) {
+    await optimizeFolder(folder)
   }
   console.log('Finished image optimization!')
 }

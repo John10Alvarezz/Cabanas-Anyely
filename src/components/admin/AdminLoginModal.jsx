@@ -1,117 +1,118 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Lock, KeyRound, X, AlertCircle, ShieldAlert, ShieldCheck, Clock } from 'lucide-react'
-import { getAdminPin, fetchAdminPin, getSecurityStatus, recordFailedAttempt, resetFailedAttempts } from '../../services/reservationService'
+import { Mail, Lock, KeyRound, X, ShieldCheck, Eye, EyeOff, Database, AlertCircle } from 'lucide-react'
+import { getSupabaseCredentials, saveSupabaseCredentials, signInAdmin } from '../../lib/supabase'
+
+const translateAuthError = (error) => {
+  const msg = (error?.message || '').toLowerCase()
+  if (msg.includes('invalid login credentials')) {
+    return 'Correo o contraseña incorrectos.'
+  }
+  if (msg.includes('email not confirmed')) {
+    return 'El correo aún no está confirmado en Supabase Auth.'
+  }
+  if (msg.includes('too many requests') || msg.includes('rate limit')) {
+    return 'Demasiados intentos fallidos. Espera un momento antes de volver a intentar.'
+  }
+  if (msg.includes('failed to fetch') || msg.includes('network')) {
+    return 'Error de conexión con Supabase. Verifica tu internet o las credenciales del proyecto.'
+  }
+  return error?.message || 'No se pudo iniciar sesión.'
+}
 
 const AdminLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
-  const [pin, setPin] = useState('')
-  const [expectedPin, setExpectedPin] = useState(getAdminPin())
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [loading, setLoading] = useState(false)
   const [shake, setShake] = useState(false)
-  const [securityStatus, setSecurityStatus] = useState({ locked: false, remainingSeconds: 0, attemptsLeft: 5 })
-  const inputRef = useRef(null)
 
-  // Actualizar estado de seguridad y consultar PIN más reciente de Supabase
+  // Configuración inicial de Supabase en caso de que falte .env
+  const [hasSupabase, setHasSupabase] = useState(false)
+  const [showSetup, setShowSetup] = useState(false)
+  const [setupUrl, setSetupUrl] = useState('')
+  const [setupKey, setSetupKey] = useState('')
+
+  const emailRef = useRef(null)
+
   useEffect(() => {
     if (isOpen) {
-      setPin('')
+      const creds = getSupabaseCredentials()
+      const configured = Boolean(creds.url && creds.anonKey)
+      setHasSupabase(configured)
+      setShowSetup(!configured)
+      setSetupUrl(creds.url || '')
+      setSetupKey(creds.anonKey || '')
+      setPassword('')
       setErrorMsg('')
-      const sec = getSecurityStatus()
-      setSecurityStatus(sec)
-      if (!sec.locked) {
-        setTimeout(() => inputRef.current?.focus(), 150)
+      setLoading(false)
+      if (configured) {
+        setTimeout(() => emailRef.current?.focus(), 150)
       }
-      // Consultar el PIN actualizado en la nube
-      fetchAdminPin().then((p) => {
-        if (p) setExpectedPin(p)
-      })
     }
   }, [isOpen])
 
-  // Temporizador de cuenta regresiva si está bloqueado por fuerza bruta
-  useEffect(() => {
-    let timer
-    if (securityStatus.locked && securityStatus.remainingSeconds > 0) {
-      timer = setInterval(() => {
-        setSecurityStatus((prev) => {
-          if (prev.remainingSeconds <= 1) {
-            clearInterval(timer)
-            return { locked: false, remainingSeconds: 0, attemptsLeft: 5 }
-          }
-          return { ...prev, remainingSeconds: prev.remainingSeconds - 1 }
-        })
-      }, 1000)
-    }
-    return () => clearInterval(timer)
-  }, [securityStatus.locked, securityStatus.remainingSeconds])
-
   if (!isOpen) return null
 
-  const handleVerify = async (inputPin) => {
-    if (securityStatus.locked) return
+  const triggerShake = () => {
+    setShake(true)
+    setTimeout(() => setShake(false), 500)
+  }
 
-    // Verificar primero con el PIN en memoria/local
-    let valid = (inputPin === expectedPin || inputPin === getAdminPin())
+  const handleSaveSetup = (e) => {
+    e.preventDefault()
+    if (!setupUrl.trim() || !setupKey.trim()) {
+      setErrorMsg('Ingresa la URL y la Anon Key de Supabase.')
+      return
+    }
+    saveSupabaseCredentials(setupUrl.trim(), setupKey.trim())
+    setHasSupabase(true)
+    setShowSetup(false)
+    setErrorMsg('')
+    setTimeout(() => emailRef.current?.focus(), 100)
+  }
 
-    // Si no coincide, consultar Supabase en vivo por si se cambió desde otro dispositivo hace segundos
-    if (!valid) {
-      const freshPin = await fetchAdminPin()
-      if (inputPin === freshPin) {
-        setExpectedPin(freshPin)
-        valid = true
-      }
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (loading) return
+
+    if (!email.trim() || !password) {
+      setErrorMsg('Ingresa tu correo y contraseña de administrador.')
+      triggerShake()
+      return
     }
 
-    if (valid) {
-      resetFailedAttempts()
-      setErrorMsg('')
-      onLoginSuccess()
-    } else {
-      const sec = recordFailedAttempt()
-      setSecurityStatus(sec)
-      setShake(true)
-      setTimeout(() => setShake(false), 500)
+    setLoading(true)
+    setErrorMsg('')
 
-      if (sec.locked) {
-        setErrorMsg(`Acceso bloqueado por ${sec.remainingSeconds}s debido a reiterados intentos fallidos.`)
-      } else {
-        setErrorMsg(`PIN incorrecto. Te quedan ${sec.attemptsLeft} intentos antes del bloqueo de seguridad.`)
+    try {
+      const session = await signInAdmin(email, password)
+      if (!session) {
+        throw new Error('No se recibió una sesión válida.')
       }
+      setPassword('')
+      onLoginSuccess(session)
+    } catch (err) {
+      setErrorMsg(translateAuthError(err))
+      triggerShake()
+    } finally {
+      setLoading(false)
     }
   }
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      handleVerify(pin)
-    } else if (e.key === 'Escape') {
+    if (e.key === 'Escape') {
       onClose()
     }
   }
 
-  const handlePadClick = (digit) => {
-    if (securityStatus.locked) return
-    if (pin.length < 8) {
-      const next = pin + digit
-      setPin(next)
-      if (next.length === getAdminPin().length) {
-        handleVerify(next)
-      }
-    }
-  }
-
-  const handleClear = () => {
-    setPin('')
-    setErrorMsg('')
-  }
-
-  const handleBackspace = () => {
-    setPin((prev) => prev.slice(0, -1))
-    setErrorMsg('')
-  }
-
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md">
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md"
+        onKeyDown={handleKeyDown}
+      >
         <motion.div
           initial={{ opacity: 0, scale: 0.9, y: 20 }}
           animate={{
@@ -124,22 +125,19 @@ const AdminLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
           transition={{ duration: 0.25 }}
           className="relative w-full max-w-sm bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-800 p-5 sm:p-6 overflow-hidden"
         >
-          {/* Botón cerrar */}
           <button
+            type="button"
             onClick={onClose}
             className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             title="Cerrar"
+            aria-label="Cerrar modal de inicio de sesión"
           >
             <X size={18} />
           </button>
 
-          {/* Encabezado */}
           <div className="text-center mb-5">
-            <div className={`inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-3 shadow-inner ${securityStatus.locked
-                ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-600'
-                : 'bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400'
-              }`}>
-              {securityStatus.locked ? <ShieldAlert size={28} /> : <ShieldCheck size={28} />}
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-3 shadow-inner bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400">
+              <ShieldCheck size={28} />
             </div>
             <h3 className="text-xl font-bold text-gray-900 dark:text-white">
               Acceso Administrativo
@@ -149,121 +147,138 @@ const AdminLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
             </p>
           </div>
 
-          {/* Aviso si está bloqueado por fuerza bruta */}
-          {securityStatus.locked ? (
-            <div className="mb-5 p-4 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-2xl text-center space-y-2">
-              <div className="flex items-center justify-center gap-1.5 text-rose-600 dark:text-rose-400 text-xs font-bold">
-                <Clock size={16} className="animate-spin" />
-                <span>Sistema Temporalmente Bloqueado</span>
-              </div>
-              <div className="text-2xl font-black font-mono text-rose-700 dark:text-rose-300">
-                00:{String(securityStatus.remainingSeconds).padStart(2, '0')}
-              </div>
-              <p className="text-[11px] text-gray-600 dark:text-gray-400">
-                Por protección contra intentos no autorizados, espera a que finalice el contador para volver a intentar.
-              </p>
-            </div>
-          ) : (
-            /* Campo de PIN / Display */
-            <div className="mb-5">
-              <div className="flex justify-center items-center gap-3 py-2 mb-1">
-                {[0, 1, 2, 3].map((idx) => {
-                  const filled = pin.length > idx
-                  return (
-                    <div
-                      key={idx}
-                      className={`w-3.5 h-3.5 rounded-full transition-all duration-200 ${filled
-                          ? 'bg-primary-600 scale-125 shadow-md shadow-primary-500/40'
-                          : 'bg-gray-200 dark:bg-gray-700'
-                        }`}
-                    />
-                  )
-                })}
+          {showSetup ? (
+            <form onSubmit={handleSaveSetup} className="space-y-3">
+              <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                <Database size={16} className="shrink-0 mt-0.5" />
+                <span>Conecta tu proyecto de Supabase para habilitar el inicio de sesión seguro.</span>
               </div>
 
-              <input
-                ref={inputRef}
-                type="password"
-                inputMode="numeric"
-                maxLength={8}
-                disabled={securityStatus.locked}
-                value={pin}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, '')
-                  setPin(val)
-                  if (val.length === getAdminPin().length) {
-                    handleVerify(val)
-                  }
-                }}
-                onKeyDown={handleKeyDown}
-                className="w-full text-center text-xl tracking-widest font-mono py-2.5 px-4 bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none text-gray-900 dark:text-white placeholder:text-gray-400 text-sm"
-                placeholder="Ingresa tu PIN..."
-              />
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Supabase Project URL
+                </label>
+                <input
+                  type="url"
+                  required
+                  placeholder="https://tu-proyecto.supabase.co"
+                  value={setupUrl}
+                  onChange={(e) => setSetupUrl(e.target.value)}
+                  className="w-full py-2.5 px-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-mono text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Supabase Anon Key
+                </label>
+                <input
+                  type="password"
+                  required
+                  placeholder="eyJhbGciOi..."
+                  value={setupKey}
+                  onChange={(e) => setSetupKey(e.target.value)}
+                  className="w-full py-2.5 px-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-mono text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+
+              {errorMsg && (
+                <div className="p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-2">
+                  <AlertCircle size={15} className="shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="w-full py-3 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold shadow-lg shadow-primary-600/20 active:scale-95 transition-all text-sm"
+              >
+                Guardar y Continuar
+              </button>
+
+              {hasSupabase && (
+                <button
+                  type="button"
+                  onClick={() => setShowSetup(false)}
+                  className="w-full py-2 text-xs font-semibold text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                >
+                  Volver al inicio de sesión
+                </button>
+              )}
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Correo de Administrador
+                </label>
+                <div className="relative">
+                  <Mail size={16} className="absolute left-3.5 top-3 text-gray-400" />
+                  <input
+                    ref={emailRef}
+                    type="email"
+                    autoComplete="username"
+                    required
+                    disabled={loading}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="admin@tudominio.cl"
+                    className="w-full pl-10 pr-3 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Contraseña
+                </label>
+                <div className="relative">
+                  <Lock size={16} className="absolute left-3.5 top-3 text-gray-400" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    disabled={loading}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full pl-10 pr-10 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
 
               {errorMsg && (
                 <motion.div
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="p-2 mt-2 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl text-center text-xs text-rose-600 dark:text-rose-400 font-medium"
+                  className="p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-2"
                 >
-                  {errorMsg}
+                  <AlertCircle size={15} className="shrink-0" />
+                  <span>{errorMsg}</span>
                 </motion.div>
               )}
-            </div>
-          )}
 
-          {/* Teclado numérico táctil optimizado para celular */}
-          {!securityStatus.locked && (
-            <>
-              <div className="grid grid-cols-3 gap-2 mb-4">
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => handlePadClick(String(num))}
-                    className="h-12 flex items-center justify-center rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 active:scale-95 text-lg font-semibold text-gray-800 dark:text-gray-100 transition-all shadow-xs"
-                  >
-                    {num}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  className="h-12 flex items-center justify-center rounded-xl bg-gray-100/80 dark:bg-gray-800/60 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs font-semibold text-gray-500 dark:text-gray-400 active:scale-95 transition-all"
-                >
-                  Borrar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePadClick('0')}
-                  className="h-12 flex items-center justify-center rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 active:scale-95 text-lg font-semibold text-gray-800 dark:text-gray-100 transition-all shadow-xs"
-                >
-                  0
-                </button>
-                <button
-                  type="button"
-                  onClick={handleBackspace}
-                  className="h-12 flex items-center justify-center rounded-xl bg-gray-100/80 dark:bg-gray-800/60 hover:bg-gray-200 dark:hover:bg-gray-700 text-sm font-semibold text-gray-500 dark:text-gray-400 active:scale-95 transition-all"
-                >
-                  ←
-                </button>
-              </div>
-
-              {/* Botón de acceso */}
               <button
-                onClick={() => handleVerify(pin)}
-                disabled={pin.length < 4}
+                type="submit"
+                disabled={loading || !email.trim() || !password}
                 className="w-full py-3 px-4 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-bold shadow-lg shadow-primary-600/20 active:scale-95 transition-all flex items-center justify-center gap-2 text-sm"
               >
                 <KeyRound size={17} />
-                <span>Ingresar al Sistema</span>
+                <span>{loading ? 'Verificando...' : 'Ingresar al Sistema'}</span>
               </button>
-            </>
+            </form>
           )}
 
-          {/* Ayuda de inicio */}
           <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 text-[11px] text-center text-gray-400 dark:text-gray-500">
-            PIN inicial: <span className="font-mono font-bold text-gray-600 dark:text-gray-300">1234</span> • Protegido contra fuerza bruta
+            Autenticación protegida por Supabase Auth & RLS
           </div>
         </motion.div>
       </div>

@@ -1,24 +1,18 @@
 import { useState, useMemo } from 'react'
 import { motion } from 'framer-motion'
-import { Calendar, Users, Calculator, MessageCircle, Check, Sparkles, Flame, BedDouble } from 'lucide-react'
-import { cabanas, tinajas } from '../data/lodgingData'
+import { Calendar, Users, Calculator, Check, Sparkles, Flame, BedDouble } from 'lucide-react'
+import { cabanas } from '../data/lodgingData'
+import { getLocalTodayStr, addDaysToIsoDate, diffNights } from '../utils/dateUtils'
+import WhatsAppIcon from './icons/WhatsAppIcon'
 
 const Cotizador = () => {
-  // Configuración de fechas por defecto (hoy y mañana)
-  const todayStr = useMemo(() => {
-    const d = new Date()
-    return d.toISOString().split('T')[0]
-  }, [])
-
-  const tomorrowStr = useMemo(() => {
-    const d = new Date()
-    d.setDate(d.getDate() + 2)
-    return d.toISOString().split('T')[0]
-  }, [])
+  // Configuración de fechas por defecto en hora local (hoy y 2 días después)
+  const todayStr = useMemo(() => getLocalTodayStr(), [])
+  const defaultCheckOutStr = useMemo(() => addDaysToIsoDate(todayStr, 2), [todayStr])
 
   const [selectedCabanaId, setSelectedCabanaId] = useState(1)
   const [checkIn, setCheckIn] = useState(todayStr)
-  const [checkOut, setCheckOut] = useState(tomorrowStr)
+  const [checkOut, setCheckOut] = useState(defaultCheckOutStr)
   const [guests, setGuests] = useState(4)
   const [includeTinaja, setIncludeTinaja] = useState(false)
 
@@ -35,25 +29,20 @@ const Cotizador = () => {
     }
   }
 
-  // Calcular número de noches
-  const nights = useMemo(() => {
-    if (!checkIn || !checkOut) return 1
-    const start = new Date(checkIn)
-    const end = new Date(checkOut)
-    const diffTime = end.getTime() - start.getTime()
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-    return diffDays > 0 ? diffDays : 1
-  }, [checkIn, checkOut])
+  // Calcular número de noches y validar rango
+  const rawNights = useMemo(() => diffNights(checkIn, checkOut), [checkIn, checkOut])
+  const hasValidDates = rawNights > 0
+  const nights = hasValidDates ? rawNights : 0
+  const minCheckOutStr = useMemo(() => addDaysToIsoDate(checkIn, 1), [checkIn])
 
   // Manejo de cambio en Check-in
   const handleCheckInChange = (e) => {
     const newCheckIn = e.target.value
+    if (!newCheckIn) return
     setCheckIn(newCheckIn)
     // Si la fecha de salida es menor o igual, ajustarla automáticamente a 1 día después
-    if (newCheckIn >= checkOut) {
-      const nextDay = new Date(newCheckIn)
-      nextDay.setDate(nextDay.getDate() + 1)
-      setCheckOut(nextDay.toISOString().split('T')[0])
+    if (!checkOut || newCheckIn >= checkOut) {
+      setCheckOut(addDaysToIsoDate(newCheckIn, 1))
     }
   }
 
@@ -95,7 +84,7 @@ Me gustaría cotizar y consultar disponibilidad para una estadía en Icalma:
   }, [selectedCabana, checkIn, checkOut, nights, guests, includeTinaja, estimatedTotal])
 
   return (
-    <section id="cotizador" className="py-20 bg-gradient-to-b from-primary-50/40 via-white to-primary-50/30 dark:from-gray-900 dark:via-gray-850 dark:to-gray-900 transition-colors">
+    <section id="cotizador" className="py-20 bg-gradient-to-b from-primary-50/40 via-white to-primary-50/30 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <div className="container mx-auto px-4 max-w-5xl">
         <motion.div
           initial={{ opacity: 0, y: 30 }}
@@ -187,13 +176,18 @@ Me gustaría cotizar y consultar disponibilidad para una estadía en Icalma:
                 </label>
                 <input
                   type="date"
-                  min={checkIn}
+                  min={minCheckOutStr}
                   value={checkOut}
                   onChange={(e) => setCheckOut(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-white font-medium focus:ring-2 focus:ring-primary-500 focus:outline-none transition-colors"
                 />
               </div>
             </div>
+            {!hasValidDates && (
+              <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 -mt-3 mb-5">
+                La fecha de salida debe ser al menos 1 día posterior a la llegada.
+              </p>
+            )}
 
             {/* 3. Selector de Huéspedes */}
             <div className="mb-6">
@@ -233,7 +227,7 @@ Me gustaría cotizar y consultar disponibilidad para una estadía en Icalma:
 
             {/* 4. Adicional Tinaja */}
             <div className="pt-2 border-t border-gray-100 dark:border-gray-700">
-              <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl hover:bg-primary-50/50 dark:hover:bg-gray-750 transition-colors">
+              <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl hover:bg-primary-50/50 dark:hover:bg-gray-700/60 transition-colors">
                 <input
                   type="checkbox"
                   checked={includeTinaja}
@@ -329,15 +323,26 @@ Me gustaría cotizar y consultar disponibilidad para una estadía en Icalma:
             </div>
 
             {/* Botón WhatsApp */}
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold py-4 px-6 rounded-2xl flex items-center justify-center gap-3 shadow-lg hover:shadow-green-500/20 transform hover:scale-[1.02] transition-all text-base"
-            >
-              <MessageCircle size={22} className="text-white fill-white/20" />
-              <span>Consultar Disponibilidad por WhatsApp</span>
-            </a>
+            {hasValidDates ? (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold py-4 px-6 rounded-2xl flex items-center justify-center gap-3 shadow-lg hover:shadow-green-500/20 transform hover:scale-[1.02] transition-all text-base"
+              >
+                <WhatsAppIcon size={22} />
+                <span>Consultar Disponibilidad por WhatsApp</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="w-full bg-gray-600 text-gray-300 font-bold py-4 px-6 rounded-2xl flex items-center justify-center gap-3 opacity-60 cursor-not-allowed text-base"
+              >
+                <WhatsAppIcon size={22} />
+                <span>Selecciona fechas válidas</span>
+              </button>
+            )}
           </motion.div>
         </div>
       </div>

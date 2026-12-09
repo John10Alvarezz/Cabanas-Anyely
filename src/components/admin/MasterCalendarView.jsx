@@ -1,17 +1,14 @@
 import { useState } from 'react'
-import { motion } from 'framer-motion'
 import {
   ChevronLeft,
   ChevronRight,
   Plus,
-  Calendar as CalendarIcon,
   List,
   Grid,
-  Clock,
-  ArrowRight,
-  DollarSign
+  ArrowRight
 } from 'lucide-react'
-import { CABIN_CONFIG, PAYMENT_STATUS } from '../../data/adminCabinConfig'
+import { CABIN_CONFIG } from '../../data/adminCabinConfig'
+import { buildCalendarCells, getLocalTodayStr } from '../../utils/dateUtils'
 
 const MasterCalendarView = ({
   reservations = [],
@@ -44,49 +41,9 @@ const MasterCalendarView = ({
     setCurrentDate(new Date())
   }
 
-  // Generar días para el calendario
-  const firstDayOfMonth = new Date(year, month, 1)
-  const lastDayOfMonth = new Date(year, month + 1, 0)
-  const totalDays = lastDayOfMonth.getDate()
-
-  let startingDayOfWeek = firstDayOfMonth.getDay() - 1
-  if (startingDayOfWeek === -1) startingDayOfWeek = 6
-
-  const prevMonthLastDay = new Date(year, month, 0).getDate()
-  const prevDays = []
-  for (let i = startingDayOfWeek - 1; i >= 0; i--) {
-    prevDays.push({
-      day: prevMonthLastDay - i,
-      monthOffset: -1,
-      dateString: `${year}-${String(month).padStart(2, '0')}-${String(prevMonthLastDay - i).padStart(2, '0')}`
-    })
-  }
-
-  const currentMonthDays = []
-  for (let d = 1; d <= totalDays; d++) {
-    const formattedMonth = String(month + 1).padStart(2, '0')
-    const formattedDay = String(d).padStart(2, '0')
-    currentMonthDays.push({
-      day: d,
-      monthOffset: 0,
-      dateString: `${year}-${formattedMonth}-${formattedDay}`
-    })
-  }
-
-  const remainingDaysCount = (7 - ((prevDays.length + currentMonthDays.length) % 7)) % 7
-  const nextDays = []
-  for (let d = 1; d <= remainingDaysCount; d++) {
-    const formattedMonth = String(month + 2).padStart(2, '0')
-    const formattedDay = String(d).padStart(2, '0')
-    nextDays.push({
-      day: d,
-      monthOffset: 1,
-      dateString: `${year}-${formattedMonth}-${formattedDay}`
-    })
-  }
-
-  const allCalendarCells = [...prevDays, ...currentMonthDays, ...nextDays]
-  const todayStr = new Date().toISOString().slice(0, 10)
+  // Generar días para el calendario (hora local, sin saltos de año en enero/diciembre)
+  const { currentMonthDays, allCalendarCells } = buildCalendarCells(year, month)
+  const todayStr = getLocalTodayStr()
 
   // Obtener eventos para una fecha específica
   const getDayEvents = (dateStr) => {
@@ -115,7 +72,7 @@ const MasterCalendarView = ({
   return (
     <div className="space-y-4">
       {/* Controles Superiores Responsivos */}
-      <div className="bg-white dark:bg-gray-900 p-3 sm:p-4 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-xs space-y-3">
+      <div className="bg-white dark:bg-gray-900 p-3 sm:p-4 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           {/* Mes y flechas */}
           <div className="flex items-center justify-between sm:justify-start gap-1 sm:gap-2">
@@ -151,7 +108,7 @@ const MasterCalendarView = ({
               onClick={() => setViewType('calendar')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                 viewType === 'calendar'
-                  ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
                   : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
@@ -162,7 +119,7 @@ const MasterCalendarView = ({
               onClick={() => setViewType('agenda')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                 viewType === 'agenda'
-                  ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
                   : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
@@ -193,7 +150,7 @@ const MasterCalendarView = ({
                 onClick={() => setFilterCabin(id)}
                 className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
                   isSelected
-                    ? `${c.theme.badge} shadow-xs`
+                    ? `${c.theme.badge} shadow-sm`
                     : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
                 }`}
               >
@@ -207,7 +164,7 @@ const MasterCalendarView = ({
 
       {/* VISTA 1: CALENDARIO MENSUAL */}
       {viewType === 'calendar' && (
-        <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-xs overflow-hidden">
+        <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
           {/* Días semana */}
           <div className="grid grid-cols-7 border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/60 text-center">
             {dayNames.map((d, idx) => (
@@ -243,7 +200,7 @@ const MasterCalendarView = ({
                     <span
                       className={`inline-flex items-center justify-center text-[10px] sm:text-xs font-bold w-5 h-5 sm:w-6 sm:h-6 rounded-full ${
                         isToday
-                          ? 'bg-primary-600 text-white shadow-xs'
+                          ? 'bg-primary-600 text-white shadow-sm'
                           : isOtherMonth
                           ? 'text-gray-300 dark:text-gray-700'
                           : 'text-gray-700 dark:text-gray-300'
@@ -266,14 +223,14 @@ const MasterCalendarView = ({
 
                   {/* Píldoras de eventos en este día */}
                   <div className="space-y-1 my-1 overflow-y-auto max-h-[55px] sm:max-h-[80px] scrollbar-none">
-                    {events.map(({ reservation: r, isCheckIn, isCheckOut, isStay }) => {
+                    {events.map(({ reservation: r, isCheckIn, isCheckOut }) => {
                       const cabin = CABIN_CONFIG[r.cabana_id] || CABIN_CONFIG[1]
 
                       return (
                         <button
                           key={r.id + '-' + cell.dateString}
                           onClick={() => onSelectReservation(r)}
-                          className={`w-full text-left p-1 rounded-md border text-[9px] sm:text-[11px] leading-tight block truncate transition-transform hover:scale-[1.02] shadow-2xs ${cabin.theme.badgeLight}`}
+                          className={`w-full text-left p-1 rounded-md border text-[9px] sm:text-[11px] leading-tight block truncate transition-transform hover:scale-[1.02] shadow-sm ${cabin.theme.badgeLight}`}
                           title={`${cabin.name}: ${r.guest_name} (${r.check_in} al ${r.check_out})`}
                         >
                           <div className="flex items-center justify-between gap-1">
@@ -315,7 +272,7 @@ const MasterCalendarView = ({
 
       {/* VISTA 2: AGENDA DIARIA (Súper cómoda para celular) */}
       {viewType === 'agenda' && (
-        <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-xs p-3 sm:p-5 space-y-3">
+        <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm p-3 sm:p-5 space-y-3">
           <div className="text-xs font-semibold text-gray-500 mb-2">
             Lista cronológica de ocupación durante {monthNames[month]} {year}:
           </div>
@@ -357,14 +314,13 @@ const MasterCalendarView = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {events.map(({ reservation: r, isCheckIn, isCheckOut, isStay }) => {
                     const cabin = CABIN_CONFIG[r.cabana_id] || CABIN_CONFIG[1]
-                    const pStatus = PAYMENT_STATUS[r.payment_status] || PAYMENT_STATUS.pending
                     const balance = Number(r.balance_due) || 0
 
                     return (
                       <div
                         key={r.id + '-' + cell.dateString}
                         onClick={() => onSelectReservation(r)}
-                        className={`p-2.5 rounded-xl border ${cabin.theme.border} ${cabin.theme.bgCard} cursor-pointer hover:shadow-xs transition-shadow flex items-center justify-between`}
+                        className={`p-2.5 rounded-xl border ${cabin.theme.border} ${cabin.theme.bgCard} cursor-pointer hover:shadow-sm transition-shadow flex items-center justify-between`}
                       >
                         <div>
                           <div className="flex items-center gap-1.5">

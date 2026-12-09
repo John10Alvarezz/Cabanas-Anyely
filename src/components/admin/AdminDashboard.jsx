@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import {
   Calendar as CalendarIcon,
   Layers,
@@ -8,13 +7,7 @@ import {
   Settings,
   Plus,
   LogOut,
-  Sparkles,
-  DollarSign,
-  Users,
-  ShieldCheck,
-  CheckCircle2,
-  RefreshCw,
-  Home
+  RefreshCw
 } from 'lucide-react'
 import MasterCalendarView from './MasterCalendarView'
 import CabinIndividualCalendars from './CabinIndividualCalendars'
@@ -29,9 +22,8 @@ import {
   calculateReminders,
   markReservationAsPaid
 } from '../../services/reservationService'
-import { getSupabaseCredentials } from '../../lib/supabase'
 
-const AdminDashboard = ({ isOpen, onClose }) => {
+const AdminDashboard = ({ isOpen, onClose, userEmail }) => {
   const [activeTab, setActiveTab] = useState('master-calendar') // 'master-calendar', 'individual-cabins', 'reservations-list', 'reminders', 'settings'
   const [reservations, setReservations] = useState([])
   const [loading, setLoading] = useState(true)
@@ -66,6 +58,7 @@ const AdminDashboard = ({ isOpen, onClose }) => {
   if (!isOpen) return null
 
   // Métricas rápidas solicitadas
+  const hasDemoData = dataSource === 'local' && reservations.some((r) => String(r.id).startsWith('res-demo-'))
   const reminders = calculateReminders(reservations)
   const totalRevenue = reservations.reduce((acc, r) => acc + (Number(r.paid_amount) || 0), 0)
   const totalBalanceDue = reservations.reduce((acc, r) => acc + (Number(r.balance_due) || 0), 0)
@@ -107,8 +100,12 @@ const AdminDashboard = ({ isOpen, onClose }) => {
   }
 
   const handleDeleteReservation = async (id) => {
-    await deleteReservation(id)
-    await loadData()
+    try {
+      await deleteReservation(id)
+      await loadData()
+    } catch (err) {
+      alert(err.message || 'Error eliminando reserva')
+    }
   }
 
   const navTabs = [
@@ -122,7 +119,7 @@ const AdminDashboard = ({ isOpen, onClose }) => {
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100 flex flex-col font-sans">
       {/* 1. TOP HEADER DEL PANEL ADMIN */}
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 shadow-xs px-3 sm:px-6 py-2.5 sm:py-3">
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 shadow-sm px-3 sm:px-6 py-2.5 sm:py-3">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
           {/* Título & Logo */}
           <div className="flex items-center gap-2 sm:gap-3">
@@ -136,7 +133,7 @@ const AdminDashboard = ({ isOpen, onClose }) => {
                 <h1 className="font-extrabold text-sm sm:text-lg text-gray-900 dark:text-white leading-tight">
                   Cabañas Anyely
                 </h1>
-                <span className="text-[10px] sm:text-[11px] bg-primary-100 dark:bg-primary-950/80 text-primary-700 dark:text-primary-300 font-bold px-1.5 py-0.2 rounded-full border border-primary-300 dark:border-primary-800">
+                <span className="text-[10px] sm:text-[11px] bg-primary-100 dark:bg-primary-950/80 text-primary-700 dark:text-primary-300 font-bold px-1.5 py-0.5 rounded-full border border-primary-300 dark:border-primary-800">
                   Admin
                 </span>
               </div>
@@ -147,6 +144,11 @@ const AdminDashboard = ({ isOpen, onClose }) => {
                   <span className={`w-1.5 h-1.5 rounded-full ${dataSource === 'supabase' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                   {dataSource === 'supabase' ? 'Supabase' : 'Local'}
                 </span>
+                {userEmail && (
+                  <span className="hidden md:inline text-gray-400 truncate max-w-[180px]" title={userEmail}>
+                    • {userEmail}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -173,10 +175,10 @@ const AdminDashboard = ({ isOpen, onClose }) => {
             <button
               onClick={onClose}
               className="flex items-center gap-1 py-1.5 sm:py-2 px-2.5 sm:px-3 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 rounded-xl transition-colors"
-              title="Volver a la web pública"
+              title="Cerrar sesión y volver a la web pública"
             >
               <LogOut size={14} />
-              <span className="hidden sm:inline">Volver a la Web</span>
+              <span className="hidden sm:inline">Cerrar Sesión</span>
             </button>
           </div>
         </div>
@@ -192,14 +194,14 @@ const AdminDashboard = ({ isOpen, onClose }) => {
                 onClick={() => setActiveTab(tab.id)}
                 className={`py-2 px-3 sm:px-4 rounded-xl flex items-center gap-2 whitespace-nowrap transition-all ${
                   isActive
-                    ? 'bg-primary-600 text-white shadow-xs'
+                    ? 'bg-primary-600 text-white shadow-sm'
                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
                 }`}
               >
                 <Icon size={15} />
                 <span>{tab.label}</span>
                 {tab.count !== undefined && tab.count > 0 && (
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
                     tab.badgeColor || (isActive ? 'bg-white text-primary-700' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300')
                   }`}>
                     {tab.count}
@@ -213,10 +215,18 @@ const AdminDashboard = ({ isOpen, onClose }) => {
 
       {/* 2. CONTENIDO PRINCIPAL */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 pb-24 sm:pb-8 space-y-4 sm:space-y-6">
+        {hasDemoData && (
+          <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+            <span>
+              <strong>Modo Local con datos de demostración:</strong> estás viendo reservas de ejemplo guardadas en este navegador porque aún no hay sincronización activa con Supabase.
+            </span>
+          </div>
+        )}
+
         {/* Tarjetas de Resumen Rápido (Stats) */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
           {/* Total Reservas */}
-          <div className="bg-white dark:bg-gray-900 p-3 sm:p-3.5 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xs">
+          <div className="bg-white dark:bg-gray-900 p-3 sm:p-3.5 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
             <span className="text-[10px] sm:text-[11px] text-gray-500 font-medium block">Total Reservas</span>
             <div className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white mt-0.5">
               {reservations.length}
@@ -225,7 +235,7 @@ const AdminDashboard = ({ isOpen, onClose }) => {
           </div>
 
           {/* Total Estimado (Si todo estuviese pagado) */}
-          <div className="bg-white dark:bg-gray-900 p-3 sm:p-3.5 rounded-2xl border border-blue-200 dark:border-blue-900/40 shadow-2xs">
+          <div className="bg-white dark:bg-gray-900 p-3 sm:p-3.5 rounded-2xl border border-blue-200 dark:border-blue-900/40 shadow-sm">
             <span className="text-[10px] sm:text-[11px] text-blue-600 dark:text-blue-400 font-semibold block">Total Estimado</span>
             <div className="text-base sm:text-xl font-black text-blue-700 dark:text-blue-300 mt-0.5 truncate">
               ${totalEstimated.toLocaleString('es-CL')}
@@ -234,7 +244,7 @@ const AdminDashboard = ({ isOpen, onClose }) => {
           </div>
 
           {/* Total Recaudado */}
-          <div className="bg-white dark:bg-gray-900 p-3 sm:p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-900/40 shadow-2xs">
+          <div className="bg-white dark:bg-gray-900 p-3 sm:p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-900/40 shadow-sm">
             <span className="text-[10px] sm:text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold block">Total Recaudado</span>
             <div className="text-base sm:text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
               ${totalRevenue.toLocaleString('es-CL')}
@@ -243,7 +253,7 @@ const AdminDashboard = ({ isOpen, onClose }) => {
           </div>
 
           {/* Saldo por Cobrar */}
-          <div className="bg-white dark:bg-gray-900 p-3 sm:p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/40 shadow-2xs">
+          <div className="bg-white dark:bg-gray-900 p-3 sm:p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/40 shadow-sm">
             <span className="text-[10px] sm:text-[11px] text-amber-600 dark:text-amber-400 font-semibold block">Saldo por Cobrar</span>
             <div className="text-base sm:text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5 truncate">
               ${totalBalanceDue.toLocaleString('es-CL')}
@@ -252,7 +262,7 @@ const AdminDashboard = ({ isOpen, onClose }) => {
           </div>
 
           {/* Llegadas Hoy */}
-          <div className="bg-white dark:bg-gray-900 p-3 sm:p-3.5 rounded-2xl border border-primary-200 dark:border-primary-900/40 shadow-2xs col-span-2 lg:col-span-1">
+          <div className="bg-white dark:bg-gray-900 p-3 sm:p-3.5 rounded-2xl border border-primary-200 dark:border-primary-900/40 shadow-sm col-span-2 lg:col-span-1">
             <span className="text-[10px] sm:text-[11px] text-primary-600 dark:text-primary-400 font-semibold block">Llegadas Hoy</span>
             <div className="text-lg sm:text-2xl font-black text-primary-600 dark:text-primary-400 mt-0.5">
               {reminders.checkInsToday.length}
@@ -297,7 +307,7 @@ const AdminDashboard = ({ isOpen, onClose }) => {
         )}
 
         {activeTab === 'settings' && (
-          <SettingsSupabaseView onDataReload={loadData} />
+          <SettingsSupabaseView onDataReload={loadData} userEmail={userEmail} />
         )}
       </main>
 
@@ -319,7 +329,7 @@ const AdminDashboard = ({ isOpen, onClose }) => {
               <div className="relative">
                 <Icon size={19} />
                 {tab.count !== undefined && tab.count > 0 && (
-                  <span className={`absolute -top-1.5 -right-2 text-[9px] px-1 py-0.1 rounded-full font-bold ${
+                  <span className={`absolute -top-1.5 -right-2 text-[9px] px-1 py-0.5 rounded-full font-bold ${
                     tab.badgeColor || 'bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900'
                   }`}>
                     {tab.count}

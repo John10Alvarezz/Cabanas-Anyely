@@ -1,10 +1,7 @@
-// Configuración visual y metadatos de las 4 Cabañas
-export const CABIN_CONFIG = {
+import { cabanas } from './lodgingData'
+
+const CABIN_THEMES = {
   1: {
-    id: 1,
-    name: 'Cabaña 1',
-    capacity: 6,
-    basePrice: 70000,
     tag: 'Familiar 6p',
     theme: {
       name: 'Azul Zafiro',
@@ -20,10 +17,6 @@ export const CABIN_CONFIG = {
     }
   },
   2: {
-    id: 2,
-    name: 'Cabaña 2',
-    capacity: 12,
-    basePrice: 120000,
     tag: 'Grande 10-12p',
     theme: {
       name: 'Verde Esmeralda',
@@ -39,10 +32,6 @@ export const CABIN_CONFIG = {
     }
   },
   3: {
-    id: 3,
-    name: 'Cabaña 3',
-    capacity: 6,
-    basePrice: 70000,
     tag: 'Rústica 6p',
     theme: {
       name: 'Ámbar Cálido',
@@ -58,10 +47,6 @@ export const CABIN_CONFIG = {
     }
   },
   4: {
-    id: 4,
-    name: 'Cabaña 4',
-    capacity: 6,
-    basePrice: 70000,
     tag: 'Privada 6p',
     theme: {
       name: 'Morado Amatista',
@@ -77,6 +62,24 @@ export const CABIN_CONFIG = {
     }
   }
 }
+
+// Configuración visual y metadatos de las 4 Cabañas (fuente única desde lodgingData.js)
+export const CABIN_CONFIG = Object.fromEntries(
+  cabanas.map((cabin) => {
+    const visual = CABIN_THEMES[cabin.id] || CABIN_THEMES[1]
+    return [
+      cabin.id,
+      {
+        id: cabin.id,
+        name: cabin.name,
+        capacity: cabin.maxGuests,
+        basePrice: cabin.pricePerNight,
+        tag: visual.tag,
+        theme: visual.theme
+      }
+    ]
+  })
+)
 
 // Estados de pago con sus estilos
 export const PAYMENT_STATUS = {

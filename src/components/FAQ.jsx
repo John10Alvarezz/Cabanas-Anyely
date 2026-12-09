@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { HelpCircle, ChevronDown, MessageCircle, Sparkles } from 'lucide-react'
+import { ChevronDown, Sparkles } from 'lucide-react'
 import { faqs } from '../data/faqData'
+import WhatsAppIcon from './icons/WhatsAppIcon'
 
 const FAQ = () => {
   const [openId, setOpenId] = useState(1) // El primer elemento abierto por defecto
@@ -11,7 +12,7 @@ const FAQ = () => {
   }
 
   return (
-    <section id="faq" className="py-20 bg-gradient-to-b from-white via-primary-50/30 to-white dark:from-gray-900 dark:via-gray-850 dark:to-gray-900 transition-colors">
+    <section id="faq" className="py-20 bg-gradient-to-b from-white via-primary-50/30 to-white dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <div className="container mx-auto px-4 max-w-4xl">
         <motion.div
           initial={{ opacity: 0, y: 30 }}
@@ -82,7 +83,7 @@ const FAQ = () => {
                       transition={{ duration: 0.25, ease: 'easeInOut' }}
                       className="overflow-hidden"
                     >
-                      <div className="px-5 pb-6 pt-1 text-gray-600 dark:text-gray-300 text-base leading-relaxed border-t border-gray-100 dark:border-gray-750">
+                      <div className="px-5 pb-6 pt-1 text-gray-600 dark:text-gray-300 text-base leading-relaxed border-t border-gray-100 dark:border-gray-700">
                         <div className="pl-11">
                           <p>{faq.answer}</p>
                           <span className="inline-block mt-3 text-xs font-medium uppercase tracking-wider text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/60 px-2.5 py-1 rounded">
@@ -118,7 +119,7 @@ const FAQ = () => {
             rel="noopener noreferrer"
             className="flex-shrink-0 flex items-center gap-2 bg-white text-emerald-800 hover:bg-emerald-50 px-6 py-3.5 rounded-full font-bold text-base transition-all shadow hover:shadow-lg transform hover:scale-105"
           >
-            <MessageCircle size={20} className="text-green-600" />
+            <WhatsAppIcon size={20} className="text-green-600" />
             <span>Consultar por WhatsApp</span>
           </a>
         </motion.div>

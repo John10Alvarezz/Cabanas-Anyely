@@ -5,13 +5,11 @@ import {
   CloudSun,
   Cloud,
   CloudRain,
-  CloudSnow,
   Snowflake,
   CloudFog,
   CloudLightning,
   Wind,
   Droplets,
-  Thermometer,
   AlertTriangle,
   RefreshCw,
 } from 'lucide-react'
@@ -206,7 +204,7 @@ const WeatherWidget = () => {
       {/* Bloque Principal */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 mb-6">
         <div className="flex items-center gap-4">
-          <div className={`p-4 rounded-2xl bg-white dark:bg-gray-750 shadow-md ${currentDetails.color}`}>
+          <div className={`p-4 rounded-2xl bg-white dark:bg-gray-700 shadow-md ${currentDetails.color}`}>
             <CurrentIcon size={42} strokeWidth={2.2} />
           </div>
           <div>
@@ -226,7 +224,7 @@ const WeatherWidget = () => {
 
         {/* Métricas Rápidas */}
         <div className="grid grid-cols-2 gap-3 text-xs">
-          <div className="flex items-center gap-2 bg-white/70 dark:bg-gray-750/70 p-2.5 rounded-xl border border-gray-100 dark:border-gray-700">
+          <div className="flex items-center gap-2 bg-white/70 dark:bg-gray-700/70 p-2.5 rounded-xl border border-gray-100 dark:border-gray-700">
             <Wind size={16} className="text-primary-600 dark:text-primary-400" />
             <div>
               <span className="text-gray-400 block text-[10px]">Viento</span>
@@ -235,7 +233,7 @@ const WeatherWidget = () => {
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2 bg-white/70 dark:bg-gray-750/70 p-2.5 rounded-xl border border-gray-100 dark:border-gray-700">
+          <div className="flex items-center gap-2 bg-white/70 dark:bg-gray-700/70 p-2.5 rounded-xl border border-gray-100 dark:border-gray-700">
             <Droplets size={16} className="text-blue-500" />
             <div>
               <span className="text-gray-400 block text-[10px]">Humedad</span>
@@ -273,7 +271,7 @@ const WeatherWidget = () => {
             return (
               <div
                 key={date}
-                className="bg-white/80 dark:bg-gray-750/70 p-3 rounded-2xl text-center border border-gray-100 dark:border-gray-700 flex flex-col items-center justify-between"
+                className="bg-white/80 dark:bg-gray-700/70 p-3 rounded-2xl text-center border border-gray-100 dark:border-gray-700 flex flex-col items-center justify-between"
               >
                 <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
                   {dayNames[idx]}

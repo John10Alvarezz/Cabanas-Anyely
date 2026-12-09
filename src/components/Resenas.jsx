@@ -30,7 +30,7 @@ const Resenas = () => {
       name: 'Gabriel J',
       rating: 5,
       comment:
-        'Execelentes cabañas, a muy buen precio, bien cuidadas y equipadas, una muy agradable y calida acogida de parte de los dueños, muy atento a los detalles. Muy recomendado!.',
+        'Excelentes cabañas, a muy buen precio, bien cuidadas y equipadas, una muy agradable y cálida acogida de parte de los dueños, muy atento a los detalles. Muy recomendado!.',
       date: '6 abr 2021',
     },
     {

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Menu, X, Instagram, MessageCircle, Facebook, Moon, Sun } from 'lucide-react'
+import { Menu, X, Instagram, Facebook, Moon, Sun } from 'lucide-react'
 import { useTheme } from '../context/ThemeContext'
+import WhatsAppIcon from './icons/WhatsAppIcon'
 
 const Header = ({ isScrolled }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -89,7 +90,7 @@ const Header = ({ isScrolled }) => {
                 className="p-2 bg-green-600 text-white rounded-full hover:bg-green-700 transition-colors"
                 aria-label="WhatsApp"
               >
-                <MessageCircle size={20} />
+                <WhatsAppIcon size={20} />
               </a>
               <a
                 href="https://www.instagram.com/cabanas_anyely_icalma?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw=="
@@ -190,7 +191,7 @@ const Header = ({ isScrolled }) => {
                       className="p-3 bg-green-600 text-white rounded-full hover:bg-green-700 transition-colors"
                       aria-label="WhatsApp"
                     >
-                      <MessageCircle size={24} />
+                      <WhatsAppIcon size={24} />
                     </a>
                     <a
                       href="https://www.instagram.com/cabanas_anyely_icalma?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw=="

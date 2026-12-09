@@ -1,5 +1,7 @@
 import { motion } from 'framer-motion'
-import { Phone, Mail, MapPin, Instagram, MessageCircle, ArrowUp, Facebook, Lock } from 'lucide-react'
+import { Phone, Mail, MapPin, Instagram, ArrowUp, Facebook, Lock } from 'lucide-react'
+import { BUSINESS_INFO } from '../data/lodgingData'
+import WhatsAppIcon from './icons/WhatsAppIcon'
 
 const Footer = ({ onOpenAdmin }) => {
   const scrollToTop = () => {
@@ -41,11 +43,11 @@ const Footer = ({ onOpenAdmin }) => {
                 <span>+569 38780736</span>
               </a>
               <a
-                href="mailto:cabanasanyely@gmail.com"
+                href={`mailto:${BUSINESS_INFO.email}`}
                 className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
               >
                 <Mail size={18} />
-                <span>cabanasanyelyicalma@gmail.com</span>
+                <span>{BUSINESS_INFO.email}</span>
               </a>
             </div>
           </motion.div>
@@ -103,14 +105,14 @@ const Footer = ({ onOpenAdmin }) => {
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg transition-colors font-semibold"
               >
-                <MessageCircle size={24} />
+                <WhatsAppIcon size={24} />
                 <span>WhatsApp</span>
               </a>
               <a
                 href="https://www.instagram.com/cabanas_anyely_icalma?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw=="
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:from-pink-700 text-white px-6 py-3 rounded-lg transition-colors font-semibold"
+                className="flex items-center gap-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-lg transition-colors font-semibold"
               >
                 <Instagram size={24} />
                 <span>Instagram</span>
@@ -130,7 +132,7 @@ const Footer = ({ onOpenAdmin }) => {
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-lg transition-colors font-semibold"
               >
-                <MessageCircle size={24} />
+                <WhatsAppIcon size={24} />
                 <span>Reservar Ahora</span>
               </a>
             </div>
@@ -146,7 +148,7 @@ const Footer = ({ onOpenAdmin }) => {
             {onOpenAdmin && (
               <button
                 onClick={onOpenAdmin}
-                className="flex items-center gap-2 text-xs font-semibold text-gray-300 hover:text-white bg-gray-800 hover:bg-gray-750 active:scale-95 px-3.5 py-2 rounded-xl border border-gray-700 transition-all shadow-xs"
+                className="flex items-center gap-2 text-xs font-semibold text-gray-300 hover:text-white bg-gray-800 hover:bg-gray-700 active:scale-95 px-3.5 py-2 rounded-xl border border-gray-700 transition-all shadow-sm"
                 title="Acceso al Panel de Administración de Reservas"
               >
                 <Lock size={14} className="text-primary-400" />

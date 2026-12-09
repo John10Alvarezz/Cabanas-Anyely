@@ -1,3 +1,12 @@
+export const BUSINESS_INFO = {
+  name: 'Cabañas Anyely Icalma',
+  email: 'cabanasanyelyicalma@gmail.com',
+  phone: '+56938780736',
+  whatsappNumber: '56938780736',
+  checkInTime: '14:00',
+  checkOutTime: '12:00',
+}
+
 export const cabanas = [
   {
     id: 1,

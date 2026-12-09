@@ -1,29 +1,23 @@
 import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
 import {
   Bell,
   CheckCircle2,
-  Clock,
-  AlertTriangle,
   ArrowRight,
-  MessageCircle,
   DollarSign,
-  Calendar,
   Sparkles,
   Smartphone,
   Send,
-  Check,
-  Share2
+  Check
 } from 'lucide-react'
-import { CABIN_CONFIG, PAYMENT_STATUS } from '../../data/adminCabinConfig'
+import { CABIN_CONFIG } from '../../data/adminCabinConfig'
 import { calculateReminders } from '../../services/reservationService'
 import {
-  isNotificationSupported,
   getNotificationPermission,
   requestNotificationPermission,
   triggerDailyAlertsNotification,
   generateDailyWhatsAppSummaryUrl
 } from '../../services/notificationService'
+import WhatsAppIcon from '../icons/WhatsAppIcon'
 
 const RemindersView = ({
   reservations = [],
@@ -68,12 +62,12 @@ const RemindersView = ({
     }
     const cleanPhone = phone.replace(/\D/g, '')
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   const handleOpenWhatsAppSummary = () => {
     const url = generateDailyWhatsAppSummaryUrl(reservations, '56938780736')
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   return (
@@ -114,7 +108,7 @@ const RemindersView = ({
       </div>
 
       {/* SECCIÓN NUEVA: NOTIFICACIONES AL CELULAR & WHATSAPP DIARIO */}
-      <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-primary-200 dark:border-primary-900/60 shadow-xs space-y-4">
+      <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-primary-200 dark:border-primary-900/60 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-2xl bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold">
@@ -136,7 +130,7 @@ const RemindersView = ({
           <div className="p-4 rounded-2xl border border-green-200 dark:border-green-900/40 bg-green-50/50 dark:bg-green-950/20 flex flex-col justify-between space-y-3">
             <div>
               <div className="flex items-center gap-2 text-green-700 dark:text-green-400 font-bold text-xs">
-                <MessageCircle size={16} />
+                <WhatsAppIcon size={16} />
                 <span>Resumen Diario a tu WhatsApp</span>
               </div>
               <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
@@ -189,7 +183,7 @@ const RemindersView = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* 1. LLEGADAS DE HOY */}
-        <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-primary-200 dark:border-primary-900/50 shadow-xs flex flex-col">
+        <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-primary-200 dark:border-primary-900/50 shadow-sm flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold">
@@ -254,7 +248,7 @@ const RemindersView = ({
                               onMarkAsPaid(r.id)
                             }
                           }}
-                          className="py-1.5 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 shadow-xs"
+                          className="py-1.5 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 shadow-sm"
                           title="Marcar saldo como pagado"
                         >
                           <CheckCircle2 size={14} />
@@ -271,7 +265,7 @@ const RemindersView = ({
                           className="p-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white transition-colors"
                           title="Contactar por WhatsApp"
                         >
-                          <MessageCircle size={16} />
+                          <WhatsAppIcon size={16} />
                         </button>
                       )}
                       <button
@@ -290,7 +284,7 @@ const RemindersView = ({
         </div>
 
         {/* 2. SALIDAS DE HOY */}
-        <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200 dark:border-gray-800 shadow-xs flex flex-col">
+        <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 flex items-center justify-center font-bold">
@@ -331,7 +325,7 @@ const RemindersView = ({
                         </span>
                       </div>
                       <div className="text-xs text-gray-500 mt-1">
-                        Salida pactada para hoy (hasta las 11:00 hrs). Coordinar limpieza.
+                        Salida pactada para hoy (hasta las 12:00 hrs). Coordinar limpieza.
                       </div>
                     </div>
 
@@ -350,7 +344,7 @@ const RemindersView = ({
         </div>
 
         {/* 3. TODOS LOS SALDOS PENDIENTES POR COBRAR (SOLICITUD EXPLÍCITA) */}
-        <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-amber-200 dark:border-amber-900/40 shadow-xs flex flex-col lg:col-span-2">
+        <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-amber-200 dark:border-amber-900/40 shadow-sm flex flex-col lg:col-span-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
@@ -412,7 +406,7 @@ const RemindersView = ({
                               onMarkAsPaid(r.id)
                             }
                           }}
-                          className="py-1.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1 shadow-xs transition-all"
+                          className="py-1.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1 shadow-sm transition-all"
                           title="Saldar deuda completa"
                         >
                           <CheckCircle2 size={14} />
@@ -436,7 +430,7 @@ const RemindersView = ({
         </div>
 
         {/* 4. LLEGADAS DE MAÑANA */}
-        <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200 dark:border-gray-800 shadow-xs flex flex-col lg:col-span-2">
+        <div className="bg-white dark:bg-gray-900 rounded-3xl p-5 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col lg:col-span-2">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">

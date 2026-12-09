@@ -1,15 +1,20 @@
 import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
-import { KeyRound, Database, Download, Upload, CheckCircle2, AlertCircle, Copy, Check, Shield, RefreshCw } from 'lucide-react'
-import { getAdminPin, fetchAdminPin, setAdminPin, exportReservationsJSON, importReservationsJSON } from '../../services/reservationService'
-import { getSupabaseCredentials, saveSupabaseCredentials, testSupabaseConnection, SUPABASE_SQL_SCHEMA } from '../../lib/supabase'
+import { KeyRound, Database, Download, Upload, CheckCircle2, AlertCircle, Copy, Check, RefreshCw, ShieldCheck } from 'lucide-react'
+import { exportReservationsJSON, importReservationsJSON } from '../../services/reservationService'
+import {
+  getSupabaseCredentials,
+  saveSupabaseCredentials,
+  testSupabaseConnection,
+  updateAdminPassword,
+  SUPABASE_SQL_SCHEMA
+} from '../../lib/supabase'
 
-const SettingsSupabaseView = ({ onDataReload }) => {
-  // Estado PIN
-  const [currentPin, setCurrentPinState] = useState(getAdminPin())
-  const [newPin, setNewPin] = useState('')
-  const [confirmPin, setConfirmPin] = useState('')
-  const [pinMessage, setPinMessage] = useState({ text: '', type: '' })
+const SettingsSupabaseView = ({ onDataReload, userEmail }) => {
+  // Estado cambio de contraseña
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [updatingPass, setUpdatingPass] = useState(false)
+  const [passMessage, setPassMessage] = useState({ text: '', type: '' })
 
   // Estado Supabase
   const [supabaseUrl, setSupabaseUrl] = useState('')
@@ -22,9 +27,6 @@ const SettingsSupabaseView = ({ onDataReload }) => {
   const [importStatus, setImportStatus] = useState(null)
 
   useEffect(() => {
-    fetchAdminPin().then((p) => {
-      if (p) setCurrentPinState(p)
-    })
     const creds = getSupabaseCredentials()
     setSupabaseUrl(creds.url || '')
     setSupabaseKey(creds.anonKey || '')
@@ -33,32 +35,29 @@ const SettingsSupabaseView = ({ onDataReload }) => {
     }
   }, [])
 
-  const handleChangePin = async (e) => {
+  const handleChangePassword = async (e) => {
     e.preventDefault()
-    if (newPin.length < 4) {
-      setPinMessage({ text: 'El PIN debe tener al menos 4 números', type: 'error' })
+    if (newPassword.length < 8) {
+      setPassMessage({ text: 'La contraseña debe tener al menos 8 caracteres.', type: 'error' })
       return
     }
-    if (newPin !== confirmPin) {
-      setPinMessage({ text: 'Los PINs no coinciden', type: 'error' })
+    if (newPassword !== confirmPassword) {
+      setPassMessage({ text: 'Las contraseñas no coinciden.', type: 'error' })
       return
     }
+
+    setUpdatingPass(true)
+    setPassMessage({ text: '', type: '' })
     try {
-      const res = await setAdminPin(newPin)
-      setCurrentPinState(newPin)
-      setNewPin('')
-      setConfirmPin('')
-      if (res && res.synced) {
-        setPinMessage({ text: '¡PIN actualizado y sincronizado en la nube para todos tus dispositivos!', type: 'success' })
-      } else {
-        setPinMessage({
-          text: '¡PIN guardado! Para que se sincronice en tu celular y otros dispositivos, recuerda ejecutar el script SQL de abajo en Supabase.',
-          type: 'warning'
-        })
-      }
-      setTimeout(() => setPinMessage({ text: '', type: '' }), 8000)
+      await updateAdminPassword(newPassword)
+      setNewPassword('')
+      setConfirmPassword('')
+      setPassMessage({ text: '¡Contraseña actualizada con éxito en Supabase Auth!', type: 'success' })
+      setTimeout(() => setPassMessage({ text: '', type: '' }), 6000)
     } catch (err) {
-      setPinMessage({ text: err.message, type: 'error' })
+      setPassMessage({ text: err.message || 'No se pudo actualizar la contraseña.', type: 'error' })
+    } finally {
+      setUpdatingPass(false)
     }
   }
 
@@ -105,7 +104,7 @@ const SettingsSupabaseView = ({ onDataReload }) => {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      {/* 1. CONFIGURACIÓN DE PIN */}
+      {/* 1. SEGURIDAD DE CUENTA (SUPABASE AUTH) */}
       <div className="bg-white dark:bg-gray-900 rounded-3xl p-6 border border-gray-200 dark:border-gray-800 shadow-sm">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-10 h-10 rounded-2xl bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center">
@@ -113,64 +112,64 @@ const SettingsSupabaseView = ({ onDataReload }) => {
           </div>
           <div>
             <h3 className="font-bold text-lg text-gray-900 dark:text-white">
-              Seguridad y Código PIN
+              Seguridad de Cuenta (Supabase Auth)
             </h3>
-            <p className="text-xs text-gray-500">
-              PIN actual: <span className="font-mono font-bold text-gray-700 dark:text-gray-300">•••• ({currentPin})</span>
+            <p className="text-xs text-gray-500 flex items-center gap-1.5">
+              <ShieldCheck size={13} className="text-emerald-500" />
+              <span>Sesión activa: <strong className="text-gray-700 dark:text-gray-300">{userEmail || 'Administrador'}</strong></span>
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleChangePin} className="space-y-4 max-w-md">
+        <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Nuevo PIN (mín. 4 dígitos)
+                Nueva Contraseña (mín. 8 caracteres)
               </label>
               <input
                 type="password"
-                inputMode="numeric"
-                maxLength={8}
+                minLength={8}
                 required
-                value={newPin}
-                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
-                placeholder="Ej: 5678"
-                className="w-full py-2 px-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-mono"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full py-2 px-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Confirmar Nuevo PIN
+                Confirmar Contraseña
               </label>
               <input
                 type="password"
-                inputMode="numeric"
-                maxLength={8}
+                minLength={8}
                 required
-                value={confirmPin}
-                onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
-                placeholder="Repite el PIN"
-                className="w-full py-2 px-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-mono"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repite la contraseña"
+                className="w-full py-2 px-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm"
               />
             </div>
           </div>
 
-          {pinMessage.text && (
+          {passMessage.text && (
             <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-              pinMessage.type === 'success'
+              passMessage.type === 'success'
                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
                 : 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300'
             }`}>
-              {pinMessage.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-              <span>{pinMessage.text}</span>
+              {passMessage.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+              <span>{passMessage.text}</span>
             </div>
           )}
 
           <button
             type="submit"
-            className="py-2.5 px-5 bg-gray-900 hover:bg-black dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 rounded-xl text-xs font-bold transition-all"
+            disabled={updatingPass}
+            className="py-2.5 px-5 bg-gray-900 hover:bg-black dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 rounded-xl text-xs font-bold transition-all disabled:opacity-50"
           >
-            Actualizar PIN
+            {updatingPass ? 'Actualizando...' : 'Actualizar Contraseña'}
           </button>
         </form>
       </div>
@@ -192,7 +191,6 @@ const SettingsSupabaseView = ({ onDataReload }) => {
             </div>
           </div>
 
-          {/* Estado de conexión */}
           <div className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
             testResult?.ok
               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
@@ -267,13 +265,14 @@ const SettingsSupabaseView = ({ onDataReload }) => {
           </div>
         </form>
 
-        {/* Script SQL para Supabase */}
+        {/* Script SQL seguro para Supabase */}
         <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
-              Script SQL para crear la tabla en Supabase (SQL Editor):
+              Script SQL seguro para Supabase (SQL Editor):
             </span>
             <button
+              type="button"
               onClick={handleCopySql}
               className="py-1 px-3 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
             >
@@ -281,7 +280,7 @@ const SettingsSupabaseView = ({ onDataReload }) => {
               <span>{copiedSql ? '¡Copiado!' : 'Copiar Script SQL'}</span>
             </button>
           </div>
-          <pre className="p-3 bg-gray-950 text-gray-200 rounded-xl text-[11px] font-mono overflow-x-auto max-h-40 border border-gray-800">
+          <pre className="p-3 bg-gray-950 text-gray-200 rounded-xl text-[11px] font-mono overflow-x-auto max-h-48 border border-gray-800">
             {SUPABASE_SQL_SCHEMA}
           </pre>
         </div>
@@ -305,6 +304,7 @@ const SettingsSupabaseView = ({ onDataReload }) => {
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <button
+            type="button"
             onClick={exportReservationsJSON}
             className="py-2.5 px-4 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors border border-gray-200 dark:border-gray-700"
           >

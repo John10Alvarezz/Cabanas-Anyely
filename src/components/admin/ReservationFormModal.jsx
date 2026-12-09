@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Calendar, User, Phone, DollarSign, AlertCircle, CheckCircle2, Clock, MessageSquare, Info, ShieldAlert } from 'lucide-react'
-import { CABIN_CONFIG, PAYMENT_STATUS } from '../../data/adminCabinConfig'
+import { X, Calendar, User, Phone, DollarSign, CheckCircle2, Clock, MessageSquare, Info, ShieldAlert } from 'lucide-react'
+import { CABIN_CONFIG } from '../../data/adminCabinConfig'
 import { findDateConflicts } from '../../services/reservationService'
+import { getLocalTodayStr, addDaysToIsoDate, diffNights } from '../../utils/dateUtils'
 
 const ReservationFormModal = ({
   isOpen,
@@ -37,31 +38,21 @@ const ReservationFormModal = ({
   useEffect(() => {
     if (isOpen) {
       if (reservationToEdit) {
+        const computedNights = Math.max(
+          1,
+          diffNights(reservationToEdit.check_in, reservationToEdit.check_out) || Number(reservationToEdit.nights || 1)
+        )
         setFormData({
           ...reservationToEdit,
           cabana_id: Number(reservationToEdit.cabana_id),
           guests_count: Number(reservationToEdit.guests_count || 1),
+          nights: computedNights,
           total_price: Number(reservationToEdit.total_price || 0),
           paid_amount: Number(reservationToEdit.paid_amount || 0),
         })
       } else {
-        const today = new Date()
-        const tomorrow = new Date(today)
-        tomorrow.setDate(tomorrow.getDate() + 1)
-
-        const formatDate = (d) => {
-          const y = d.getFullYear()
-          const m = String(d.getMonth() + 1).padStart(2, '0')
-          const day = String(d.getDate()).padStart(2, '0')
-          return `${y}-${m}-${day}`
-        }
-
-        const checkInStr = initialDate || formatDate(today)
-        const checkInDateObj = new Date(checkInStr + 'T00:00:00')
-        const nextDay = new Date(checkInDateObj)
-        nextDay.setDate(nextDay.getDate() + 1)
-        const checkOutStr = formatDate(nextDay)
-
+        const checkInStr = initialDate || getLocalTodayStr()
+        const checkOutStr = addDaysToIsoDate(checkInStr, 1)
         const basePrice = CABIN_CONFIG[initialCabinId]?.basePrice || 70000
 
         setFormData({
@@ -85,47 +76,19 @@ const ReservationFormModal = ({
     }
   }, [isOpen, reservationToEdit, initialCabinId, initialDate])
 
-  // Recalcular noches y validar fechas
+  // Validar fechas, conflictos y transiciones (sin sobreescribir precios personalizados al abrir)
   useEffect(() => {
     if (!formData.check_in || !formData.check_out) return
 
-    const start = new Date(formData.check_in + 'T00:00:00')
-    const end = new Date(formData.check_out + 'T00:00:00')
-    const diffTime = end.getTime() - start.getTime()
-    const diffDays = Math.round(diffTime / (1000 * 3600 * 24))
-
+    const diffDays = diffNights(formData.check_in, formData.check_out)
     if (diffDays <= 0) {
       setDateError('La fecha de salida debe ser posterior a la de llegada (mínimo 1 noche).')
       setActiveConflicts([])
+      setSameDayTransitions({ checkInTransition: null, checkOutTransition: null })
       return
     }
 
     setDateError('')
-
-    // Recalcular precio total si cambiaron las noches
-    if (diffDays !== formData.nights) {
-      const basePerNight = CABIN_CONFIG[formData.cabana_id]?.basePrice || 70000
-      const newTotal = basePerNight * diffDays
-      
-      setFormData((prev) => {
-        let newPaid = prev.paid_amount
-        let newStatus = prev.payment_status
-
-        if (prev.payment_status === 'paid_half') {
-          newPaid = Math.round(newTotal * 0.5)
-        } else if (prev.payment_status === 'paid_full') {
-          newPaid = newTotal
-        }
-
-        return {
-          ...prev,
-          nights: diffDays,
-          total_price: newTotal,
-          paid_amount: newPaid,
-          payment_status: newStatus
-        }
-      })
-    }
 
     // Comprobar conflictos reales de noches ocupadas
     const conflicts = findDateConflicts(
@@ -137,7 +100,7 @@ const ReservationFormModal = ({
     )
     setActiveConflicts(conflicts)
 
-    // Detectar si hay transiciones legítimas el mismo día (recambio: salida a las 11:00 y llegada a las 15:00)
+    // Detectar si hay transiciones legítimas el mismo día (recambio: salida a las 12:00 y llegada a las 14:00)
     const inTransition = existingReservations.find((r) => {
       if (reservationToEdit && r.id === reservationToEdit.id) return false
       return Number(r.cabana_id) === Number(formData.cabana_id) && r.check_out === formData.check_in
@@ -156,21 +119,56 @@ const ReservationFormModal = ({
 
   if (!isOpen) return null
 
-  const handleCabinChange = (cabanaId) => {
-    const cid = Number(cabanaId)
-    const base = CABIN_CONFIG[cid]?.basePrice || 70000
-    const nights = formData.nights || 1
-    const newTotal = base * nights
-    const newPaid = formData.payment_status === 'paid_half'
-      ? Math.round(newTotal * 0.5)
-      : (formData.payment_status === 'paid_full' ? newTotal : formData.paid_amount)
+  const recalculatePricingForChange = (prev, nextCabinId, nextCheckIn, nextCheckOut) => {
+    const newNights = diffNights(nextCheckIn, nextCheckOut)
+    if (newNights <= 0) {
+      return {
+        ...prev,
+        cabana_id: nextCabinId,
+        check_in: nextCheckIn,
+        check_out: nextCheckOut
+      }
+    }
 
-    setFormData((prev) => ({
+    const basePerNight = CABIN_CONFIG[nextCabinId]?.basePrice || 70000
+    const prevBaseTotal = (CABIN_CONFIG[prev.cabana_id]?.basePrice || 70000) * Math.max(1, prev.nights || 1)
+    const hasCustomPrice = Boolean(reservationToEdit) && Number(prev.total_price) !== prevBaseTotal && nextCabinId === prev.cabana_id
+    const newTotal = hasCustomPrice ? prev.total_price : basePerNight * newNights
+
+    let newPaid = prev.paid_amount
+    if (prev.payment_status === 'paid_half') {
+      newPaid = Math.round(newTotal * 0.5)
+    } else if (prev.payment_status === 'paid_full') {
+      newPaid = newTotal
+    }
+
+    return {
       ...prev,
-      cabana_id: cid,
+      cabana_id: nextCabinId,
+      check_in: nextCheckIn,
+      check_out: nextCheckOut,
+      nights: newNights,
       total_price: newTotal,
       paid_amount: newPaid
-    }))
+    }
+  }
+
+  const handleCabinChange = (cabanaId) => {
+    const cid = Number(cabanaId)
+    setFormData((prev) => recalculatePricingForChange(prev, cid, prev.check_in, prev.check_out))
+  }
+
+  const handleCheckInChange = (newCheckIn) => {
+    setFormData((prev) => {
+      const nextCheckOut = !prev.check_out || newCheckIn >= prev.check_out
+        ? addDaysToIsoDate(newCheckIn, 1)
+        : prev.check_out
+      return recalculatePricingForChange(prev, prev.cabana_id, newCheckIn, nextCheckOut)
+    })
+  }
+
+  const handleCheckOutChange = (newCheckOut) => {
+    setFormData((prev) => recalculatePricingForChange(prev, prev.cabana_id, prev.check_in, newCheckOut))
   }
 
   const handlePaidPreset = (type) => {
@@ -289,7 +287,7 @@ const ReservationFormModal = ({
                       onClick={() => handleCabinChange(id)}
                       className={`p-2.5 sm:p-3 rounded-2xl border text-left transition-all ${
                         isSelected
-                          ? `${c.theme.border} ${c.theme.bgCard} ring-2 ${c.theme.ring} shadow-xs`
+                          ? `${c.theme.border} ${c.theme.bgCard} ring-2 ${c.theme.ring} shadow-sm`
                           : 'border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/40 hover:bg-gray-100'
                       }`}
                     >
@@ -331,7 +329,7 @@ const ReservationFormModal = ({
               </motion.div>
             )}
 
-            {/* AVISOS DE DÍA DE RECAMBIO (SALIDA 11:00 Y LLEGADA 15:00) */}
+            {/* AVISOS DE DÍA DE RECAMBIO (SALIDA 12:00 Y LLEGADA 14:00) */}
             {(sameDayTransitions.checkInTransition || sameDayTransitions.checkOutTransition) && !hasConflict && (
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded-2xl text-xs text-emerald-900 dark:text-emerald-200 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
@@ -340,12 +338,12 @@ const ReservationFormModal = ({
                 </div>
                 {sameDayTransitions.checkInTransition && (
                   <p className="text-[11px] pl-5">
-                    • El día de llegada ({formData.check_in}), sale <span className="font-semibold">{sameDayTransitions.checkInTransition.guest_name}</span> a las 11:00 hrs. El nuevo huésped ingresa a partir de las 15:00 hrs.
+                    • El día de llegada ({formData.check_in}), sale <span className="font-semibold">{sameDayTransitions.checkInTransition.guest_name}</span> a las 12:00 hrs. El nuevo huésped ingresa a partir de las 14:00 hrs.
                   </p>
                 )}
                 {sameDayTransitions.checkOutTransition && (
                   <p className="text-[11px] pl-5">
-                    • El día de salida ({formData.check_out}), llega <span className="font-semibold">{sameDayTransitions.checkOutTransition.guest_name}</span> a partir de las 15:00 hrs. La entrega debe ser antes de las 11:00 hrs.
+                    • El día de salida ({formData.check_out}), llega <span className="font-semibold">{sameDayTransitions.checkOutTransition.guest_name}</span> a partir de las 14:00 hrs. La entrega debe ser antes de las 12:00 hrs.
                   </p>
                 )}
               </div>
@@ -361,7 +359,7 @@ const ReservationFormModal = ({
                   type="date"
                   required
                   value={formData.check_in}
-                  onChange={(e) => setFormData({ ...formData, check_in: e.target.value })}
+                  onChange={(e) => handleCheckInChange(e.target.value)}
                   className="w-full py-2.5 px-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
@@ -373,8 +371,9 @@ const ReservationFormModal = ({
                 <input
                   type="date"
                   required
+                  min={formData.check_in ? addDaysToIsoDate(formData.check_in, 1) : undefined}
                   value={formData.check_out}
-                  onChange={(e) => setFormData({ ...formData, check_out: e.target.value })}
+                  onChange={(e) => handleCheckOutChange(e.target.value)}
                   className="w-full py-2.5 px-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
@@ -563,7 +562,7 @@ const ReservationFormModal = ({
           </form>
 
           {/* Footer Fijo con botones de acción (Accesibles en móvil siempre) */}
-          <div className="p-3 sm:p-4 bg-gray-50 dark:bg-gray-850 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3 shrink-0">
+          <div className="p-3 sm:p-4 bg-gray-50 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3 shrink-0">
             <button
               type="button"
               onClick={onClose}

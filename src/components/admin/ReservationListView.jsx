@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react'
 import { motion } from 'framer-motion'
-import { Search, Filter, MessageCircle, Edit3, Trash2, Calendar, Phone, DollarSign, User, Plus, ArrowUpDown, CheckCircle2 } from 'lucide-react'
+import { Search, Filter, Edit3, Trash2, Calendar, Phone, Plus, ArrowUpDown, CheckCircle2 } from 'lucide-react'
 import { CABIN_CONFIG, PAYMENT_STATUS } from '../../data/adminCabinConfig'
+import WhatsAppIcon from '../icons/WhatsAppIcon'
 
 const ReservationListView = ({
   reservations = [],
@@ -41,10 +42,10 @@ const ReservationListView = ({
       })
       .sort((a, b) => {
         if (sortBy === 'check_in_asc') {
-          return new Date(a.check_in) - new Date(b.check_in)
+          return (a.check_in || '').localeCompare(b.check_in || '')
         }
         if (sortBy === 'check_in_desc') {
-          return new Date(b.check_in) - new Date(a.check_in)
+          return (b.check_in || '').localeCompare(a.check_in || '')
         }
         if (sortBy === 'total_desc') {
           return Number(b.total_price) - Number(a.total_price)
@@ -66,7 +67,7 @@ const ReservationListView = ({
     }
     text += ` ¡Te esperamos con mucho gusto!`
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   return (
@@ -190,7 +191,7 @@ const ReservationListView = ({
                 layout
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className={`bg-white dark:bg-gray-900 rounded-2xl border ${cabin.theme.border} p-4 shadow-xs hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4`}
+                className={`bg-white dark:bg-gray-900 rounded-2xl border ${cabin.theme.border} p-4 shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4`}
               >
                 {/* Info Cabaña y Huésped */}
                 <div className="flex items-start gap-3.5">
@@ -262,7 +263,7 @@ const ReservationListView = ({
                             onMarkAsPaid(r.id)
                           }
                         }}
-                        className="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                        className="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
                         title="Registrar que el huésped pagó el saldo restante (100% Pagado)"
                       >
                         <CheckCircle2 size={15} />
@@ -277,7 +278,7 @@ const ReservationListView = ({
                         className="p-2.5 rounded-xl bg-green-50 hover:bg-green-100 text-green-600 dark:bg-green-950/50 dark:text-green-400 dark:hover:bg-green-900/50 transition-colors"
                         title="Enviar WhatsApp al huésped"
                       >
-                        <MessageCircle size={17} />
+                        <WhatsAppIcon size={17} />
                       </button>
                     )}
 

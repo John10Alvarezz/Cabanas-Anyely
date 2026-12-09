@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
-import { ChevronLeft, ChevronRight, Plus, Layers, Eye, Calendar, ArrowRight } from 'lucide-react'
-import { CABIN_CONFIG, PAYMENT_STATUS } from '../../data/adminCabinConfig'
+import { useState } from 'react'
+import { ChevronLeft, ChevronRight, Plus, Layers, Eye } from 'lucide-react'
+import { CABIN_CONFIG } from '../../data/adminCabinConfig'
+import { buildCalendarCells, getLocalTodayStr } from '../../utils/dateUtils'
 
 const SingleCabinMonth = ({
   cabinId,
@@ -14,69 +14,29 @@ const SingleCabinMonth = ({
   const year = currentDate.getFullYear()
   const month = currentDate.getMonth()
 
-  const firstDayOfMonth = new Date(year, month, 1)
-  const lastDayOfMonth = new Date(year, month + 1, 0)
-  const totalDays = lastDayOfMonth.getDate()
-
-  let startingDayOfWeek = firstDayOfMonth.getDay() - 1
-  if (startingDayOfWeek === -1) startingDayOfWeek = 6
-
-  const prevMonthLastDay = new Date(year, month, 0).getDate()
-  const prevDays = []
-  for (let i = startingDayOfWeek - 1; i >= 0; i--) {
-    prevDays.push({
-      day: prevMonthLastDay - i,
-      monthOffset: -1,
-      dateString: `${year}-${String(month).padStart(2, '0')}-${String(prevMonthLastDay - i).padStart(2, '0')}`
-    })
-  }
-
-  const currentMonthDays = []
-  for (let d = 1; d <= totalDays; d++) {
-    const formattedMonth = String(month + 1).padStart(2, '0')
-    const formattedDay = String(d).padStart(2, '0')
-    currentMonthDays.push({
-      day: d,
-      monthOffset: 0,
-      dateString: `${year}-${formattedMonth}-${formattedDay}`
-    })
-  }
-
-  const remainingDaysCount = (7 - ((prevDays.length + currentMonthDays.length) % 7)) % 7
-  const nextDays = []
-  for (let d = 1; d <= remainingDaysCount; d++) {
-    const formattedMonth = String(month + 2).padStart(2, '0')
-    const formattedDay = String(d).padStart(2, '0')
-    nextDays.push({
-      day: d,
-      monthOffset: 1,
-      dateString: `${year}-${formattedMonth}-${formattedDay}`
-    })
-  }
-
-  const allCalendarCells = [...prevDays, ...currentMonthDays, ...nextDays]
-  const todayStr = new Date().toISOString().slice(0, 10)
+  const { allCalendarCells } = buildCalendarCells(year, month)
+  const todayStr = getLocalTodayStr()
 
   // Filtrar reservas solo de esta cabaña
   const cabinReservations = reservations.filter((r) => Number(r.cabana_id) === Number(cabinId))
 
-  // Reconocer recambios el mismo día (salida + llegada) sin sobreescrituras
+  // Reconocer recambios el mismo día (salida + llegada) y detectar múltiples eventos sin ocultarlos
   const getDayActivities = (dateStr) => {
-    const outgoing = cabinReservations.find((r) => r.check_out === dateStr)
-    const incoming = cabinReservations.find((r) => r.check_in === dateStr)
-    const staying = cabinReservations.find((r) => dateStr > r.check_in && dateStr < r.check_out)
+    const outgoing = cabinReservations.filter((r) => r.check_out === dateStr)
+    const incoming = cabinReservations.filter((r) => r.check_in === dateStr)
+    const staying = cabinReservations.filter((r) => dateStr > r.check_in && dateStr < r.check_out)
     return { outgoing, incoming, staying }
   }
 
   const dayNames = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
   return (
-    <div className={`bg-white dark:bg-gray-900 rounded-3xl border ${cabin.theme.border} shadow-xs overflow-hidden flex flex-col`}>
+    <div className={`bg-white dark:bg-gray-900 rounded-3xl border ${cabin.theme.border} shadow-sm overflow-hidden flex flex-col`}>
       {/* Header de la Cabaña con color distintivo */}
       <div className={`p-3.5 sm:p-4 bg-gradient-to-r ${cabin.theme.gradient} text-white flex items-center justify-between`}>
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-white shadow-xs" />
+            <span className="w-2.5 h-2.5 rounded-full bg-white shadow-sm" />
             <h3 className="font-bold text-sm sm:text-base">{cabin.name}</h3>
             <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-medium">
               {cabin.tag}
@@ -89,7 +49,7 @@ const SingleCabinMonth = ({
 
         <button
           onClick={() => onNewReservationAtDate(todayStr, cabinId)}
-          className="p-2 sm:px-3 bg-white/20 hover:bg-white/30 active:scale-95 text-white rounded-xl transition-all shadow-xs flex items-center gap-1 text-xs font-semibold"
+          className="p-2 sm:px-3 bg-white/20 hover:bg-white/30 active:scale-95 text-white rounded-xl transition-all shadow-sm flex items-center gap-1 text-xs font-semibold"
           title="Agregar reserva para esta cabaña"
         >
           <Plus size={16} />
@@ -110,7 +70,7 @@ const SingleCabinMonth = ({
           const isToday = cell.dateString === todayStr
           const isOtherMonth = cell.monthOffset !== 0
           const { outgoing, incoming, staying } = getDayActivities(cell.dateString)
-          const hasActivity = outgoing || incoming || staying
+          const hasActivity = outgoing.length > 0 || incoming.length > 0 || staying.length > 0
 
           return (
             <div
@@ -135,7 +95,7 @@ const SingleCabinMonth = ({
                 </span>
 
                 {/* Si no hay noche ocupada, permite agendar llegada */}
-                {!staying && !incoming && !isOtherMonth && (
+                {staying.length === 0 && incoming.length === 0 && !isOtherMonth && (
                   <button
                     onClick={() => onNewReservationAtDate(cell.dateString, cabinId)}
                     className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-primary-600 p-0.5"
@@ -149,39 +109,42 @@ const SingleCabinMonth = ({
               {/* Contenido de la celda: Salida, Llegada o Estadía */}
               <div className="space-y-0.5 mt-0.5">
                 {/* Salida del día */}
-                {outgoing && (
+                {outgoing.map((r) => (
                   <button
-                    onClick={() => onSelectReservation(outgoing)}
+                    key={`out-${r.id}`}
+                    onClick={() => onSelectReservation(r)}
                     className="w-full text-left p-0.5 rounded text-[8px] sm:text-[9px] font-bold bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 truncate flex items-center gap-0.5"
-                    title={`Salida 11:00: ${outgoing.guest_name}`}
+                    title={`Salida 12:00: ${r.guest_name}`}
                   >
                     <span className="text-[7px] bg-gray-600 text-white px-0.5 rounded">Out</span>
-                    <span className="truncate">{outgoing.guest_name.split(' ')[0]}</span>
+                    <span className="truncate">{r.guest_name.split(' ')[0]}</span>
                   </button>
-                )}
+                ))}
 
                 {/* Llegada del día */}
-                {incoming && (
+                {incoming.map((r) => (
                   <button
-                    onClick={() => onSelectReservation(incoming)}
+                    key={`in-${r.id}`}
+                    onClick={() => onSelectReservation(r)}
                     className={`w-full text-left p-0.5 rounded text-[8px] sm:text-[9px] font-bold border truncate flex items-center gap-0.5 ${cabin.theme.badgeLight}`}
-                    title={`Llegada 15:00: ${incoming.guest_name}`}
+                    title={`Llegada 14:00: ${r.guest_name}`}
                   >
                     <span className="text-[7px] bg-primary-600 text-white px-0.5 rounded">In</span>
-                    <span className="truncate">{incoming.guest_name.split(' ')[0]}</span>
+                    <span className="truncate">{r.guest_name.split(' ')[0]}</span>
                   </button>
-                )}
+                ))}
 
                 {/* En estadía */}
-                {staying && !outgoing && !incoming && (
+                {staying.map((r) => (
                   <button
-                    onClick={() => onSelectReservation(staying)}
+                    key={`stay-${r.id}`}
+                    onClick={() => onSelectReservation(r)}
                     className={`w-full text-left p-0.5 rounded text-[8px] sm:text-[9px] font-semibold border truncate block ${cabin.theme.badgeLight}`}
-                    title={`Ocupado: ${staying.guest_name}`}
+                    title={`Ocupado: ${r.guest_name}`}
                   >
-                    <span className="truncate">{staying.guest_name.split(' ')[0]}</span>
+                    <span className="truncate">{r.guest_name.split(' ')[0]}</span>
                   </button>
-                )}
+                ))}
               </div>
             </div>
           )
@@ -229,7 +192,7 @@ const CabinIndividualCalendars = ({
   return (
     <div className="space-y-4">
       {/* Controles superiores */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-gray-900 p-3.5 sm:p-4 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-xs">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-gray-900 p-3.5 sm:p-4 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm">
         {/* Mes y navegación */}
         <div className="flex items-center justify-between sm:justify-start gap-1 sm:gap-2">
           <button
@@ -264,7 +227,7 @@ const CabinIndividualCalendars = ({
             onClick={() => setViewMode('grid')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
               viewMode === 'grid'
-                ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-xs'
+                ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
                 : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
             }`}
           >
@@ -276,7 +239,7 @@ const CabinIndividualCalendars = ({
             onClick={() => setViewMode('tabs')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
               viewMode === 'tabs'
-                ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-xs'
+                ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
                 : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
             }`}
           >
@@ -299,7 +262,7 @@ const CabinIndividualCalendars = ({
                 onClick={() => setActiveTabCabin(id)}
                 className={`py-2 px-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between border ${
                   isSelected
-                    ? `${c.theme.badge} border-transparent shadow-xs`
+                    ? `${c.theme.badge} border-transparent shadow-sm`
                     : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-800 hover:border-gray-300'
                 }`}
               >

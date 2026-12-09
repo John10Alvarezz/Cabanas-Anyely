@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { ThemeProvider } from './context/ThemeContext'
 import Header from './components/Header'
 import Hero from './components/Hero'
@@ -10,24 +10,26 @@ import QuienesSomos from './components/QuienesSomos'
 import Resenas from './components/Resenas'
 import FAQ from './components/FAQ'
 import Footer from './components/Footer'
-import AdminLoginModal from './components/admin/AdminLoginModal'
-import AdminDashboard from './components/admin/AdminDashboard'
+
+const AdminLoginModal = lazy(() => import('./components/admin/AdminLoginModal'))
+const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'))
+
+const cleanupLegacyAuthStorage = () => {
+  try {
+    localStorage.removeItem('anyely_admin_pin')
+    localStorage.removeItem('anyely_admin_login_attempts')
+    sessionStorage.removeItem('anyely_admin_authenticated')
+  } catch (e) {
+    // Ignorar errores de almacenamiento restringido
+  }
+}
 
 function App() {
   const [isScrolled, setIsScrolled] = useState(false)
-
-  // Recuperar sesión activa de administración al recargar
-  const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(() => {
-    try {
-      const isAuth = sessionStorage.getItem('anyely_admin_authenticated') === 'true'
-      const hasHash = window.location.hash === '#admin'
-      return isAuth && hasHash
-    } catch (e) {
-      return false
-    }
-  })
-
+  const [adminSession, setAdminSession] = useState(null)
+  const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false)
   const [isAdminLoginOpen, setIsAdminLoginOpen] = useState(false)
+  const authUnsubscribeRef = useRef(null)
 
   useEffect(() => {
     const handleScroll = () => {
@@ -37,27 +39,75 @@ function App() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  // Detectar atajo #admin en la URL
+  const ensureAuthInitialized = async () => {
+    const supabaseMod = await import('./lib/supabase')
+    if (!authUnsubscribeRef.current) {
+      authUnsubscribeRef.current = supabaseMod.onAdminAuthChange((session) => {
+        setAdminSession(session)
+        if (!session) {
+          setIsAdminDashboardOpen(false)
+        }
+      })
+    }
+    return supabaseMod
+  }
+
+  // Cargar módulo de autenticación solo si hay #admin o una sesión previa almacenada
   useEffect(() => {
-    const checkHash = () => {
+    cleanupLegacyAuthStorage()
+
+    let isMounted = true
+    const hasStoredAuth = (() => {
+      try {
+        return Boolean(localStorage.getItem('anyely_supabase_auth'))
+      } catch (e) {
+        return false
+      }
+    })()
+
+    const checkAndOpenAdmin = async () => {
+      const { getCurrentAdminSession } = await ensureAuthInitialized()
+      const session = await getCurrentAdminSession()
+      if (!isMounted) return
+      setAdminSession(session)
+
       if (window.location.hash === '#admin') {
-        const isAuth = sessionStorage.getItem('anyely_admin_authenticated') === 'true'
-        if (isAuth) {
+        if (session) {
           setIsAdminDashboardOpen(true)
           setIsAdminLoginOpen(false)
         } else {
+          setIsAdminDashboardOpen(false)
           setIsAdminLoginOpen(true)
         }
       }
     }
-    checkHash()
-    window.addEventListener('hashchange', checkHash)
-    return () => window.removeEventListener('hashchange', checkHash)
+
+    if (window.location.hash === '#admin' || hasStoredAuth) {
+      checkAndOpenAdmin()
+    }
+
+    const handleHashChange = () => {
+      if (window.location.hash === '#admin') {
+        checkAndOpenAdmin()
+      }
+    }
+
+    window.addEventListener('hashchange', handleHashChange)
+    return () => {
+      isMounted = false
+      window.removeEventListener('hashchange', handleHashChange)
+      if (authUnsubscribeRef.current) {
+        authUnsubscribeRef.current()
+        authUnsubscribeRef.current = null
+      }
+    }
   }, [])
 
-  const handleOpenAdminTrigger = () => {
-    const isAuth = sessionStorage.getItem('anyely_admin_authenticated') === 'true'
-    if (isAuth) {
+  const handleOpenAdminTrigger = async () => {
+    const { getCurrentAdminSession } = await ensureAuthInitialized()
+    const session = adminSession || (await getCurrentAdminSession())
+    if (session) {
+      setAdminSession(session)
       setIsAdminDashboardOpen(true)
       window.location.hash = '#admin'
     } else {
@@ -65,16 +115,18 @@ function App() {
     }
   }
 
-  const handleLoginSuccess = () => {
-    sessionStorage.setItem('anyely_admin_authenticated', 'true')
+  const handleLoginSuccess = async (session) => {
+    await ensureAuthInitialized()
+    setAdminSession(session)
     window.location.hash = '#admin'
     setIsAdminLoginOpen(false)
     setIsAdminDashboardOpen(true)
   }
 
-  const handleCloseDashboard = () => {
-    // Al salir voluntariamente del panel, limpiar sesión y URL
-    sessionStorage.removeItem('anyely_admin_authenticated')
+  const handleCloseDashboard = async () => {
+    const { signOutAdmin } = await import('./lib/supabase')
+    await signOutAdmin()
+    setAdminSession(null)
     setIsAdminDashboardOpen(false)
     setIsAdminLoginOpen(false)
     if (window.location.hash === '#admin') {
@@ -96,27 +148,36 @@ function App() {
         <FAQ />
         <Footer onOpenAdmin={handleOpenAdminTrigger} />
 
-        {/* Modal de PIN para Administrador */}
-        <AdminLoginModal
-          isOpen={isAdminLoginOpen}
-          onClose={() => {
-            setIsAdminLoginOpen(false)
-            if (window.location.hash === '#admin') {
-              window.history.replaceState(null, '', window.location.pathname)
+        {/* Carga bajo demanda del módulo administrativo */}
+        {(isAdminLoginOpen || isAdminDashboardOpen) && (
+          <Suspense
+            fallback={
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+                <div className="w-10 h-10 border-4 border-primary-500 border-t-transparent rounded-full animate-spin" />
+              </div>
             }
-          }}
-          onLoginSuccess={handleLoginSuccess}
-        />
+          >
+            <AdminLoginModal
+              isOpen={isAdminLoginOpen}
+              onClose={() => {
+                setIsAdminLoginOpen(false)
+                if (window.location.hash === '#admin') {
+                  window.history.replaceState(null, '', window.location.pathname)
+                }
+              }}
+              onLoginSuccess={handleLoginSuccess}
+            />
 
-        {/* Panel de Administración Principal */}
-        <AdminDashboard
-          isOpen={isAdminDashboardOpen}
-          onClose={handleCloseDashboard}
-        />
+            <AdminDashboard
+              isOpen={isAdminDashboardOpen && Boolean(adminSession)}
+              userEmail={adminSession?.user?.email}
+              onClose={handleCloseDashboard}
+            />
+          </Suspense>
+        )}
       </div>
     </ThemeProvider>
   )
 }
 
 export default App
-

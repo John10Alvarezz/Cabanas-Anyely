@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Bed, Users, Wifi, Car, UtensilsCrossed, ChevronLeft, ChevronRight, X, Bath, Thermometer, Mountain } from 'lucide-react'
+import { Users, Car, UtensilsCrossed, ChevronLeft, ChevronRight, X, Bath, Thermometer, Mountain } from 'lucide-react'
 import { cabanas } from '../data/lodgingData'
+import WhatsAppIcon from './icons/WhatsAppIcon'
 
 const Cabanas = () => {
   const [selectedCabana, setSelectedCabana] = useState(null)
@@ -86,16 +87,19 @@ const Cabanas = () => {
               className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden hover:shadow-2xl transition-shadow cursor-pointer"
               onClick={() => openModal(cabana)}
             >
-              <div className="relative h-64 bg-gradient-to-br from-primary-100 to-primary-200">
-                <img
-                  src={cabana.images[0] || '/placeholder-cabana.jpg'}
-                  alt={`${cabana.name} - Cabañas Anyely Icalma`}
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                  onError={(e) => {
-                    e.target.style.display = 'none'
-                  }}
-                />
+              <div className="relative h-64 bg-gradient-to-br from-primary-100 to-primary-200 dark:from-gray-700 dark:to-gray-800 flex items-center justify-center">
+                <Mountain size={40} className="text-primary-500/40" aria-hidden="true" />
+                {cabana.images[0] && (
+                  <img
+                    src={cabana.images[0]}
+                    alt={`${cabana.name} - Cabañas Anyely Icalma`}
+                    className="absolute inset-0 w-full h-full object-cover"
+                    loading="lazy"
+                    onError={(e) => {
+                      e.target.style.display = 'none'
+                    }}
+                  />
+                )}
               </div>
               <div className="p-6">
                 <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{cabana.name}</h3>
@@ -154,14 +158,16 @@ const Cabanas = () => {
                 </button>
                 
                 {selectedCabana.images.length > 0 && (
-                  <div className="relative h-64 md:h-96 bg-gray-200">
+                  <div className="relative h-64 md:h-96 bg-gradient-to-br from-primary-100 to-primary-200 dark:from-gray-700 dark:to-gray-800 flex items-center justify-center">
+                    <Mountain size={48} className="text-primary-500/40" aria-hidden="true" />
                     <img
-                      src={selectedCabana.images[currentImageIndex] || '/placeholder-cabana.jpg'}
+                      key={`${selectedCabana.id}-${currentImageIndex}`}
+                      src={selectedCabana.images[currentImageIndex]}
                       alt={`${selectedCabana.name} - Imagen ${currentImageIndex + 1}`}
-                      className="w-full h-full object-cover"
+                      className="absolute inset-0 w-full h-full object-cover"
                       loading="lazy"
                       onError={(e) => {
-                        e.target.src = '/placeholder-cabana.jpg'
+                        e.target.style.display = 'none'
                       }}
                     />
                     {selectedCabana.images.length > 1 && (
@@ -233,9 +239,10 @@ const Cabanas = () => {
                     href={`https://wa.me/56938780736?text=Hola,%20me%20gustaría%20reservar%20${selectedCabana.name}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block w-full bg-primary-600 text-white text-center py-4 rounded-lg font-semibold text-lg hover:bg-primary-700 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+                    className="flex items-center justify-center gap-2.5 w-full bg-primary-600 text-white text-center py-4 rounded-lg font-semibold text-lg hover:bg-primary-700 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
                   >
-                    Reservar {selectedCabana.name}
+                    <WhatsAppIcon size={22} />
+                    <span>Reservar {selectedCabana.name}</span>
                   </a>
                 </div>
               </div>

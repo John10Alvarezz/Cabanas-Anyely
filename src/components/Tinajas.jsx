@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Droplets, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { tinajas } from '../data/lodgingData'
+import WhatsAppIcon from './icons/WhatsAppIcon'
 
 const Tinajas = () => {
   const [selectedTinaja, setSelectedTinaja] = useState(null)
@@ -76,16 +77,19 @@ const Tinajas = () => {
               className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden hover:shadow-2xl transition-shadow cursor-pointer w-full"
               onClick={() => openModal(tinaja)}
             >
-              <div className="relative h-64 bg-gradient-to-br from-blue-100 to-blue-200">
-                <img
-                  src={tinaja.images[0] || '/placeholder-tinaja.jpg'}
-                  alt={`${tinaja.name} - Cabañas Anyely Icalma`}
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                  onError={(e) => {
-                    e.target.style.display = 'none'
-                  }}
-                />
+              <div className="relative h-64 bg-gradient-to-br from-blue-100 to-blue-200 dark:from-gray-700 dark:to-gray-800 flex items-center justify-center">
+                <Droplets size={40} className="text-primary-500/40" aria-hidden="true" />
+                {tinaja.images[0] && (
+                  <img
+                    src={tinaja.images[0]}
+                    alt={`${tinaja.name} - Cabañas Anyely Icalma`}
+                    className="absolute inset-0 w-full h-full object-cover"
+                    loading="lazy"
+                    onError={(e) => {
+                      e.target.style.display = 'none'
+                    }}
+                  />
+                )}
               </div>
               <div className="p-6">
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -142,14 +146,16 @@ const Tinajas = () => {
                 </button>
                 
                 {selectedTinaja.images.length > 0 && (
-                  <div className="relative h-64 md:h-96 bg-gray-200">
+                  <div className="relative h-64 md:h-96 bg-gradient-to-br from-blue-100 to-blue-200 dark:from-gray-700 dark:to-gray-800 flex items-center justify-center">
+                    <Droplets size={48} className="text-primary-500/40" aria-hidden="true" />
                     <img
-                      src={selectedTinaja.images[currentImageIndex] || '/placeholder-tinaja.jpg'}
+                      key={`${selectedTinaja.id}-${currentImageIndex}`}
+                      src={selectedTinaja.images[currentImageIndex]}
                       alt={`${selectedTinaja.name} - Imagen ${currentImageIndex + 1}`}
-                      className="w-full h-full object-cover"
+                      className="absolute inset-0 w-full h-full object-cover"
                       loading="lazy"
                       onError={(e) => {
-                        e.target.src = '/placeholder-tinaja.jpg'
+                        e.target.style.display = 'none'
                       }}
                     />
                     {selectedTinaja.images.length > 1 && (
@@ -222,9 +228,10 @@ const Tinajas = () => {
                     href={`https://wa.me/56938780736?text=Hola,%20me%20gustaría%20consultar%20por%20la%20${selectedTinaja.name}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block w-full bg-primary-600 text-white text-center py-4 rounded-lg font-semibold text-lg hover:bg-primary-700 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+                    className="flex items-center justify-center gap-2.5 w-full bg-primary-600 text-white text-center py-4 rounded-lg font-semibold text-lg hover:bg-primary-700 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
                   >
-                    Consultar Disponibilidad de {selectedTinaja.name}
+                    <WhatsAppIcon size={22} />
+                    <span>Consultar Disponibilidad de {selectedTinaja.name}</span>
                   </a>
                 </div>
               </div>

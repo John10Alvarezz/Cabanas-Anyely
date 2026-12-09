@@ -1,5 +1,6 @@
 import { calculateReminders } from './reservationService'
 import { CABIN_CONFIG } from '../data/adminCabinConfig'
+import { getLocalTodayStr } from '../utils/dateUtils'
 
 // Verificar si el navegador soporta Notificaciones
 export const isNotificationSupported = () => {
@@ -71,7 +72,7 @@ export const triggerDailyAlertsNotification = (reservations) => {
 
   return sendBrowserNotification('🔔 Cabañas Anyely • Alertas de Hoy', {
     body,
-    tag: 'daily-reminder-' + new Date().toISOString().slice(0, 10)
+    tag: 'daily-reminder-' + getLocalTodayStr()
   })
 }
 
