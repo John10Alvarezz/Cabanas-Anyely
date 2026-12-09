@@ -4,7 +4,7 @@ Landing page moderna y responsive para promocionar las cabañas y tinajas en el 
 
 ## 🌐 Sitio en producción
 
-https://cabanas-anyely-icalma.netlify.app/
+https://cabañasanyely.cl/
 
 ## 🧾 Descripción
 
